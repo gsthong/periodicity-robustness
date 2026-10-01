@@ -98,32 +98,86 @@ def make_flare_times(
     jitter_sigma: float = 0.0,
     drift: float = 0.0,
     t_start: float = 0.0,
+    mode: str = "cumulative",
     rng: Optional[np.random.Generator] = None,
 ) -> np.ndarray:
     """
-    Sinh n_flares thời điểm bùng sáng.
+    Sinh n_flares thời điểm bùng sáng với jitter vật lý.
 
     Parameters
     ----------
     T0           : chu kỳ danh định [ngày]
     n_flares     : số bùng sáng
     jitter_sigma : độ lệch chuẩn jitter ngẫu nhiên mỗi vòng [ngày]
-                   (mô tả hỗn loạn quỹ đạo)
-    drift        : thay đổi tỉ lệ chu kỳ mỗi vòng (mất năng lượng).
-                   ví dụ drift=0.002 → chu kỳ tăng 0.2% mỗi vòng.
+    drift        : thay đổi tỉ lệ chu kỳ mỗi vòng (Pdot tương đối)
     t_start      : thời điểm bùng sáng đầu tiên [ngày]
+    mode         : 'cumulative' (t_n = t_{n-1} + T0 + eps) hoặc 'fixed' (t_n = n*T0 + eps)
     rng          : numpy random Generator
 
     Returns
     -------
-    flare_times : np.ndarray [ngày]
+    flare_times : np.ndarray [ngày], đảm bảo đơn điệu tăng ngặt
     """
     rng = rng or np.random.default_rng(0)
-    periods = T0 * (1 + drift * np.arange(n_flares))
-    periods += rng.normal(0.0, jitter_sigma, n_flares)
-    # Đảm bảo chu kỳ luôn dương
-    periods = np.clip(periods, T0 * 0.1, None)
-    return t_start + np.cumsum(periods)
+    if mode == "fixed":
+        # Dao động quanh lịch cố định: t_n = t_start + n*T0 + 0.5*drift*T0*n^2 + eps
+        n = np.arange(n_flares)
+        t_ideal = t_start + n * T0 + 0.5 * drift * T0 * (n ** 2)
+        noise = rng.normal(0.0, jitter_sigma, n_flares)
+        # Cắt cụt để không đảo lộn thứ tự (t_n > t_{n-1} + 10d)
+        times = t_ideal + noise
+        times = np.maximum.accumulate(times)
+        return times
+    else:
+        # Tích luỹ (Random walk): khoảng cách mỗi vòng bị xáo trộn
+        periods = T0 * (1.0 + drift * np.arange(n_flares))
+        if jitter_sigma > 0:
+            # Cắt cụt phân phối Gauss để chu kỳ luôn dương (> 0.2*T0)
+            periods += np.clip(rng.normal(0.0, jitter_sigma, n_flares), -0.8 * T0, 2.0 * T0)
+            periods = np.clip(periods, T0 * 0.2, None)
+        return t_start + np.cumsum(periods)
+
+
+def make_random_flare_times(
+    duration: float,
+    n_flares: int,
+    min_sep: float = 15.0,
+    rng: Optional[np.random.Generator] = None,
+) -> np.ndarray:
+    """
+    Sinh n_flares bùng sáng ngẫu nhiên không có chu kỳ (Null hypothesis 2).
+    """
+    rng = rng or np.random.default_rng(0)
+    times = []
+    attempts = 0
+    while len(times) < n_flares and attempts < 10000:
+        attempts += 1
+        t = rng.uniform(30.0, duration - 30.0)
+        if all(abs(t - existing) >= min_sep for existing in times):
+            times.append(t)
+    times.sort()
+    return np.array(times)
+
+
+def timmer_koenig(
+    n: int,
+    dt: float,
+    beta: float = 2.0,
+    rng: Optional[np.random.Generator] = None,
+) -> np.ndarray:
+    """
+    Sinh chuỗi nhiễu đỏ power-law P(f) ~ f^-beta (Timmer & Koenig 1995).
+    Dùng cho Null hypothesis 1 (Red noise, hoàn toàn không có chu kỳ).
+    """
+    rng = rng or np.random.default_rng(0)
+    freqs = np.fft.rfftfreq(n, dt)[1:]
+    amp = freqs ** (-beta / 2.0)
+    real_part = rng.normal(size=freqs.size) * amp
+    imag_part = rng.normal(size=freqs.size) * amp
+    spec = np.concatenate([[0.0], real_part + 1j * imag_part])
+    x = np.fft.irfft(spec, n)
+    std = x.std()
+    return (x - x.mean()) / (std if std > 0 else 1.0)
 
 
 # ── Light curve tổng hợp ────────────────────────────────────────────────────

@@ -32,6 +32,17 @@ switch $argv[1]
     case fetch
         echo "=== Tải và cập nhật dữ liệu thật (ALeRCE + VizieR) ==="
         $PY fetch_real_data.py $argv[2..]
+    case asassn
+        echo "=== Chạy phân tích dữ liệu thật ASASSN-14ko ==="
+        $PY src/real_asassn14ko_analysis.py
+    case rq3
+        echo "=== Chạy kiểm chứng RQ3 (Pipeline tự động bỏ sót TDE) ==="
+        $PY src/rq3_pipeline_test.py
+    case all
+        echo "=== Chạy toàn bộ pipeline khoa học (RQ1, ASASSN-14ko, RQ3) ==="
+        $PY src/experiments.py
+        $PY src/real_asassn14ko_analysis.py
+        $PY src/rq3_pipeline_test.py
     case '*'
-        echo "Dùng: fish run.fish [physics|simulate|mc|dashboard|fetch|install|pip <gói>]"
+        echo "Dùng: fish run.fish [physics|simulate|mc|asassn|rq3|all|dashboard|fetch|install]"
 end

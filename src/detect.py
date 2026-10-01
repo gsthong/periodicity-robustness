@@ -249,6 +249,42 @@ def detect_all(
     return result
 
 
+def fit_ephemeris(
+    peak_times: np.ndarray,
+    P0: float,
+) -> tuple[np.ndarray, float]:
+    """
+    Khớp mô hình ephemeris bậc hai theo Payne et al. 2021:
+    t_n = t0 + n*P + 0.5*Pdot*P*n^2
+
+    Parameters
+    ----------
+    peak_times : mảng thời điểm đỉnh [ngày]
+    P0         : chu kỳ khởi tạo [ngày]
+
+    Returns
+    -------
+    params : np.ndarray [t0, P, Pdot] (Pdot không thứ nguyên)
+    rms    : độ lệch chuẩn phần dư O-C [ngày]
+    """
+    from scipy.optimize import least_squares
+    if len(peak_times) < 3:
+        return np.array([peak_times[0], P0, 0.0]), np.nan
+
+    n = np.round((peak_times - peak_times[0]) / P0)
+
+    def resid(p):
+        t0, P, Pdot = p
+        model = t0 + n * P + 0.5 * Pdot * P * (n ** 2)
+        return peak_times - model
+
+    init_p = [float(peak_times[0]), float(P0), 0.0]
+    res = least_squares(resid, init_p)
+    rms = float(np.sqrt(np.mean(res.fun ** 2)))
+    return res.x, rms
+
+
+
 if __name__ == "__main__":
     # Kiểm tra nhanh
     from simulate import ztf_like_cadence, make_flare_times, simulate_lightcurve

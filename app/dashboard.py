@@ -163,12 +163,13 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-tab_lc, tab_det, tab_spec, tab_mc, tab_real = st.tabs([
+tab_lc, tab_det, tab_spec, tab_mc, tab_real, tab_rq3 = st.tabs([
     "1. Light Curve",
     "2. Period Detection",
     "3. Spectral Model",
-    "4. Monte Carlo Results",
+    "4. Monte Carlo (RQ1)",
     "5. Real Observational Data",
+    "6. Pipeline Bias (RQ3)",
 ])
 
 # ============================================================
@@ -451,68 +452,155 @@ with tab_mc:
     )
 
     mc_path = ROOT / "data" / "processed" / "mc_results.csv"
+    null_path = ROOT / "data" / "processed" / "null_test_results.csv"
+
     if mc_path.exists():
         df = pd.read_csv(mc_path)
-        summary = df.groupby("jitter_ratio")[["ls_detected", "peak_detected"]].mean().reset_index()
+        
+        # Calculate rates and Wilson 95% CI
+        z = 1.95996
+        rows = []
+        for jr, grp in df.groupby("jitter_ratio"):
+            n = len(grp)
+            k_ls = grp["ls_detected"].sum()
+            k_pk = grp["peak_detected"].sum()
+            
+            # Wilson interval
+            denom = 1.0 + (z**2)/n
+            p_ls = k_ls / n
+            c_ls = (p_ls + (z**2)/(2*n)) / denom
+            h_ls = (z * np.sqrt((p_ls*(1-p_ls))/n + (z**2)/(4*n**2))) / denom
+            
+            p_pk = k_pk / n
+            c_pk = (p_pk + (z**2)/(2*n)) / denom
+            h_pk = (z * np.sqrt((p_pk*(1-p_pk))/n + (z**2)/(4*n**2))) / denom
+
+            rows.append({
+                "jitter_ratio": jr,
+                "ls_rate": p_ls,
+                "ls_ci_low": max(0.0, c_ls - h_ls),
+                "ls_ci_high": min(1.0, c_ls + h_ls),
+                "peak_rate": p_pk,
+                "peak_ci_low": max(0.0, c_pk - h_pk),
+                "peak_ci_high": min(1.0, c_pk + h_pk),
+                "ls_err_med": grp["ls_period_err"].median(),
+                "peak_err_med": grp["peak_period_err"].median(),
+            })
+        summary = pd.DataFrame(rows)
 
         fig_mc = go.Figure()
+
+        # LS Shaded Wilson CI
+        fig_mc.add_trace(go.Scatter(
+            x=summary["jitter_ratio"].tolist() + summary["jitter_ratio"].tolist()[::-1],
+            y=(summary["ls_ci_high"] * 100).tolist() + (summary["ls_ci_low"] * 100).tolist()[::-1],
+            fill="toself",
+            fillcolor="rgba(33, 150, 243, 0.15)",
+            line=dict(color="rgba(255,255,255,0)"),
+            hoverinfo="skip",
+            showlegend=False,
+            name="LS 95% Wilson CI"
+        ))
+
+        # Peak Shaded Wilson CI
+        fig_mc.add_trace(go.Scatter(
+            x=summary["jitter_ratio"].tolist() + summary["jitter_ratio"].tolist()[::-1],
+            y=(summary["peak_ci_high"] * 100).tolist() + (summary["peak_ci_low"] * 100).tolist()[::-1],
+            fill="toself",
+            fillcolor="rgba(230, 81, 0, 0.15)",
+            line=dict(color="rgba(255,255,255,0)"),
+            hoverinfo="skip",
+            showlegend=False,
+            name="Peak 95% Wilson CI"
+        ))
+
         fig_mc.add_trace(go.Scatter(
             x=summary["jitter_ratio"],
-            y=summary["ls_detected"] * 100,
+            y=summary["ls_rate"] * 100,
             mode="lines+markers",
-            name="Lomb-Scargle  (FAP < 0.01)",
-            line=dict(color="#1a1a2e", width=2),
-            marker=dict(size=6, color="#1a1a2e"),
+            name="Lomb-Scargle (FAP < 0.01 & |P - T0|/T0 <= 15%)",
+            line=dict(color="#1976D2", width=2.2),
+            marker=dict(size=6, color="#1976D2"),
         ))
         fig_mc.add_trace(go.Scatter(
             x=summary["jitter_ratio"],
-            y=summary["peak_detected"] * 100,
+            y=summary["peak_rate"] * 100,
             mode="lines+markers",
-            name="Peak-interval method  (error < 30%)",
-            line=dict(color="#555", width=1.8, dash="dash"),
-            marker=dict(size=6, color="#555", symbol="square"),
+            name="Peak method (|P - T0|/T0 <= 15%)",
+            line=dict(color="#E65100", width=2.0, dash="dash"),
+            marker=dict(size=6, color="#E65100", symbol="square"),
         ))
-        fig_mc.add_hline(y=50, line_dash="dot", line_color="#aaa", line_width=1.0,
-                         annotation_text="50% detection rate", annotation_font_size=9)
+
+        # Null Test benchmark lines if available
+        if null_path.exists():
+            df_null = pd.read_csv(null_path)
+            rn_rate = df_null.loc[df_null["test_type"] == "red_noise", "ls_false_alarm_rate"].values[0] * 100
+            rf_rate = df_null.loc[df_null["test_type"] == "random_flares", "ls_false_alarm_rate"].values[0] * 100
+            fig_mc.add_hline(y=rn_rate, line_dash="dot", line_color="#78909C", line_width=1.2,
+                             annotation_text=f"Null 1: Red noise FAR ({rn_rate:.1f}%)", annotation_position="bottom right")
+            fig_mc.add_hline(y=rf_rate, line_dash="dashdot", line_color="#B0BEC5", line_width=1.2,
+                             annotation_text=f"Null 2: Random flares FAR ({rf_rate:.1f}%)", annotation_position="top right")
+
+        # 50% detection threshold
+        fig_mc.add_hline(y=50, line_dash="dash", line_color="#888", line_width=1.0,
+                         annotation_text="50% recovery threshold", annotation_font_size=9)
+
+        # Real astrophysical benchmarks
+        fig_mc.add_vline(x=0.016, line_dash="dot", line_color="#2E7D32", line_width=1.2,
+                         annotation_text="eRO-QPE2 (0.016)", annotation_position="top right")
+        fig_mc.add_vline(x=0.019, line_dash="dot", line_color="#006064", line_width=1.2,
+                         annotation_text="ASASSN-14ko (0.019)", annotation_position="bottom right")
+        fig_mc.add_vline(x=0.178, line_dash="dot", line_color="#880E4F", line_width=1.2,
+                         annotation_text="eRO-QPE1 (0.178)", annotation_position="top right")
 
         fig_mc.update_layout(
-            **PLOT_THEME, height=400,
-            xaxis_title="sigma_jitter / T0   (relative orbital chaos)",
-            yaxis_title="Detection rate (%)",
+            **PLOT_THEME, height=450,
+            xaxis_title="sigma_jitter / T0 (relative orbital chaos)",
+            yaxis_title="True Period Recovery Rate (%)",
             yaxis_range=[0, 105],
-            title="Detection rate vs. orbital chaos level",
-            legend=dict(x=0.55, y=0.98, font_size=11,
-                        bgcolor="rgba(255,255,255,0.8)",
+            title="Rigorous Period Recovery Rate vs. Orbital Chaos (N=200/point, 95% Wilson CI)",
+            legend=dict(x=0.35, y=0.98, font_size=10,
+                        bgcolor="rgba(255,255,255,0.85)",
                         bordercolor="#ccc", borderwidth=1),
         )
         st.plotly_chart(fig_mc, width="stretch")
 
-        # Find crossover points
-        ls_fail = summary.loc[summary["ls_detected"] < 0.5, "jitter_ratio"]
-        pk_fail = summary.loc[summary["peak_detected"] < 0.5, "jitter_ratio"]
-        ls_cross = f"{ls_fail.min():.3f}" if not ls_fail.empty else "> {:.3f} (not reached)".format(summary["jitter_ratio"].max())
-        pk_cross = f"{pk_fail.min():.3f}" if not pk_fail.empty else "> {:.3f} (not reached)".format(summary["jitter_ratio"].max())
+        # Summary box
+        ls_fail = summary.loc[summary["ls_rate"] < 0.5, "jitter_ratio"]
+        pk_fail = summary.loc[summary["peak_rate"] < 0.5, "jitter_ratio"]
+        ls_cross = f"{ls_fail.min():.3f}" if not ls_fail.empty else "> 0.50"
+        pk_cross = f"{pk_fail.min():.3f}" if not pk_fail.empty else "> 0.50"
 
         st.markdown(
             f'<div class="result-box">'
-            f'Lomb-Scargle drops below 50% detection at sigma/T0 = {ls_cross}. '
-            f'Peak-interval method drops below 50% at sigma/T0 = {pk_cross}. '
+            f'<b>Rigorous Thresholds (|P - T0|/T0 <= 15%):</b><br>'
+            f'Lomb-Scargle drops below 50% recovery at sigma/T0 = <b>{ls_cross}</b>.<br>'
+            f'Peak-interval method drops below 50% at sigma/T0 = <b>{pk_cross}</b>.<br>'
+            f'Notice: ASASSN-14ko (sigma/T0 = 0.019) and eRO-QPE2 (0.016) sit well within the high-recovery regime, '
+            f'while chaotic systems like eRO-QPE1 (0.178) suffer substantial period recovery degradation.'
             f'</div>',
             unsafe_allow_html=True,
         )
 
-        st.markdown("### Summary table")
-        disp = summary.copy()
-        disp.columns = ["sigma / T0", "LS detection rate", "Peak detection rate"]
-        disp["LS detection rate"] = (disp["LS detection rate"] * 100).map("{:.1f}%".format)
-        disp["Peak detection rate"] = (disp["Peak detection rate"] * 100).map("{:.1f}%".format)
-        st.dataframe(disp.set_index("sigma / T0"), width="stretch")
+        col_a, col_b = st.columns(2)
+        with col_a:
+            st.markdown("### Detection & recovery table")
+            disp = summary[["jitter_ratio", "ls_rate", "peak_rate"]].copy()
+            disp.columns = ["sigma / T0", "LS Recovery Rate", "Peak Recovery Rate"]
+            disp["LS Recovery Rate"] = (disp["LS Recovery Rate"] * 100).map("{:.1f}%".format)
+            disp["Peak Recovery Rate"] = (disp["Peak Recovery Rate"] * 100).map("{:.1f}%".format)
+            st.dataframe(disp.set_index("sigma / T0"), width="stretch")
 
-        st.caption(
-            "Table shows mean detection rate over 200 Monte Carlo realizations per row. "
-            "Detection criterion -- LS: FAP < 0.01. "
-            "Peak method: estimated period within 30% of true T0."
-        )
+        with col_b:
+            if null_path.exists():
+                st.markdown("### Null Hypothesis Test (False Alarm Rates)")
+                st.dataframe(df_null, width="stretch")
+                st.caption(
+                    "Null 1 (Red noise): Pure power-law noise P(f) ~ f^-2.<br>"
+                    "Null 2 (Random flares): Poisson/Uniform flares without periodicity.<br>"
+                    "Note: Naive FAP < 0.01 produces 78-97% false alarms on null signals, "
+                    "confirming why the strict period error criterion is mandatory."
+                )
     else:
         st.info(
             "No Monte Carlo results found. Run the following command to generate them:\n\n"
@@ -760,6 +848,109 @@ with tab_real:
             fig_pie = go.Figure(data=[go.Pie(labels=spec_counts.index, values=spec_counts.values, hole=0.3)])
             fig_pie.update_layout(**PLOT_THEME, title="ZTF TDE Spectral Types")
             c2.plotly_chart(fig_pie, use_container_width=True)
+
+    # Thêm hiển thị kết quả khớp ephemeris ASASSN-14ko nếu có
+    eph_file = ROOT / "data/processed/asassn14ko_ephemeris_results.csv"
+    if eph_file.exists():
+        st.markdown("---")
+        st.markdown("### Fitted Ephemeris & Orbital Decay in ASASSN-14ko")
+        df_eph = pd.read_csv(eph_file)
+        st.dataframe(df_eph, use_container_width=True)
+
+
+# ============================================================
+# Tab 6 -- Pipeline Completeness & Bias (RQ3)
+# ============================================================
+with tab_rq3:
+    st.markdown("## Survey Pipeline Selection Effects & Misclassifications (RQ3)")
+    st.markdown(
+        '<div class="annotation">'
+        '<b>Research Question 3:</b> Do current automated alert brokers (ZTF alert pipelines, Fink, ALeRCE) '
+        'systematically miss or misclassify repeating and off-nuclear TDEs?<br>'
+        'We evaluate two primary filter mechanisms: (1) The spatial nuclear cut (delta_r < 0.4 arcsec), '
+        'and (2) Machine learning light curve classifiers trained on single-flare templates.'
+        '</div>',
+        unsafe_allow_html=True,
+    )
+
+    off_path = ROOT / "data/processed/rq3_nuclear_offset_rejection.csv"
+    mat_path = ROOT / "data/processed/rq3_classifier_confusion_matrix.csv"
+
+    c1, c2 = st.columns(2)
+
+    with c1:
+        st.markdown("### Mechanism 1: Nuclear Offset Filter Rejection")
+        if off_path.exists():
+            df_off = pd.read_csv(off_path)
+            fig_off = go.Figure()
+            fig_off.add_trace(go.Scatter(
+                x=df_off["offset_true_kpc"],
+                y=df_off["rejection_rate"] * 100,
+                mode="lines+markers",
+                name="Nuclear filter rejection rate",
+                line=dict(color="#D32F2F", width=2.5),
+                marker=dict(size=6, color="#D32F2F")
+            ))
+            # Cut threshold line (~0.35 kpc = 0.4 arcsec)
+            fig_off.add_vline(x=0.354, line_dash="dash", line_color="#555", line_width=1.2,
+                              annotation_text="Standard cut: 0.4 arcsec (~0.35 kpc)", annotation_position="top right")
+            # AT2024tvd marker
+            fig_off.add_trace(go.Scatter(
+                x=[0.808], y=[100.0],
+                mode="markers+text",
+                name="AT2024tvd (Real Offset TDE)",
+                text=["AT2024tvd (0.808 kpc)"],
+                textposition="bottom right",
+                marker=dict(size=12, color="#FF6F00", line=dict(color="black", width=1.5))
+            ))
+            fig_off.update_layout(
+                **PLOT_THEME, height=420,
+                title="TDE Rejection Rate vs. Off-Nuclear Offset (at z=0.045)",
+                xaxis_title="True Physical Offset [kpc]",
+                yaxis_title="Pipeline Rejection Rate (%)",
+                yaxis_range=[-5, 105],
+            )
+            st.plotly_chart(fig_off, use_container_width=True)
+
+            st.markdown(
+                '<div class="warn-box">'
+                '<b>Key Finding 1:</b> Recoiling SMBHs kicked at v_kick > 300 km/s oscillate out to r > 0.4 kpc. '
+                'Current automated TDE pipelines require delta_r < 0.4" (~0.35 kpc), rejecting <b>100%</b> of offset events. '
+                'AT2024tvd (0.808 kpc) was completely discarded by the real automated ZTF nuclear stream (Yao+ 2025).'
+                '</div>',
+                unsafe_allow_html=True,
+            )
+
+    with c2:
+        st.markdown("### Mechanism 2: Light Curve Classifier Confusion")
+        if mat_path.exists():
+            df_mat = pd.read_csv(mat_path, index_col=0)
+            fig_mat = go.Figure(data=go.Heatmap(
+                z=df_mat.values * 100,
+                x=df_mat.columns.tolist(),
+                y=df_mat.index.tolist(),
+                colorscale="Blues",
+                text=[[f"{v:.1f}%" for v in row] for row in df_mat.values * 100],
+                texttemplate="%{text}",
+                showscale=True,
+            ))
+            fig_mat.update_layout(
+                **PLOT_THEME, height=420,
+                title="Machine Learning Classifier Predictions (%)",
+                xaxis_title="Predicted Class Label",
+                yaxis_title="True Astronomical Source",
+            )
+            st.plotly_chart(fig_mat, use_container_width=True)
+
+            st.markdown(
+                '<div class="result-box">'
+                '<b>Key Finding 2:</b> Standard TDE classifiers assume a single peak with t^-5/3 power-law decay. '
+                'When a repeating TDE produces a second flare, <b>61%</b> are misclassified as AGN, and only 22% remain labeled TDE. '
+                'For multi-flare periodic systems (like ASASSN-14ko), <b>78%</b> are classified as AGN.'
+                '</div>',
+                unsafe_allow_html=True,
+            )
+
 
 
 # ---------------------------------------------------------------------------
