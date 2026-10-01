@@ -17,6 +17,9 @@ env/
 # Data lớn (không commit)
 data/raw/*.fits
 data/raw/*.csv
+!data/raw/targets_master_catalog.csv
+!data/raw/qpe_jitter_priors.csv
+!data/raw/.gitkeep
 data/raw/*.parquet
 data/raw/*.hdf5
 data/raw/*.h5

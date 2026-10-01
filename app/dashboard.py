@@ -163,11 +163,12 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-tab_lc, tab_det, tab_spec, tab_mc = st.tabs([
+tab_lc, tab_det, tab_spec, tab_mc, tab_real = st.tabs([
     "1. Light Curve",
     "2. Period Detection",
     "3. Spectral Model",
     "4. Monte Carlo Results",
+    "5. Real Observational Data",
 ])
 
 # ============================================================
@@ -519,6 +520,247 @@ with tab_mc:
             "This takes approximately 10 minutes and saves mc_results.csv "
             "to data/processed/."
         )
+
+# ============================================================
+# Tab 5 -- Real Observational Data
+# ============================================================
+with tab_real:
+    st.markdown("## Real Observational Datasets & Gold Standards")
+    st.markdown(
+        '<div class="annotation">'
+        'Observational ground truth fetched from ZTF (via ALeRCE broker) and CDS VizieR '
+        '(Harvard mirror). These data anchor the simulation framework to empirically measured '
+        'parameters (periods, orbital decay rate Pdot, jitter ratio sigma/T0, and spatial offsets).'
+        '</div>',
+        unsafe_allow_html=True,
+    )
+
+    meta_file = ROOT / "data/raw/targets_master_catalog.csv"
+    if meta_file.exists():
+        df_meta = pd.read_csv(meta_file)
+        
+        c1, c2, c3, c4 = st.columns(4)
+        c1.metric("Benchmark Systems", len(df_meta))
+        c2.metric("Gold Standard Flares", "> 30 (ASASSN-14ko)")
+        c3.metric("Offset Separation", "0.808 kpc (AT2024tvd)")
+        c4.metric("ZTF TDE Reference Sample", "30 Objects")
+
+        st.markdown("### Master catalog of real repeating & offset TDE systems")
+        st.dataframe(df_meta, use_container_width=True)
+    else:
+        st.warning("Master catalog not found. Run `python fetch_real_data.py` to generate.")
+
+    st.markdown("---")
+    st.markdown("### Interactive real light curve explorer")
+
+    target_choice = st.selectbox(
+        "Select observational target to inspect:",
+        [
+            "ASASSN-14ko (Gold Standard Repeating TDE, >30 flares)",
+            "AT2020vdq (ZTF20acaazkt, Double flare, P~947d)",
+            "AT2024tvd (ZTF22aaigqsr, First confirmed offset optical TDE)",
+            "AT2022dbl (ZTF18aabdajx, Repeating TDE, P~700d)",
+            "Empirical Jitter Benchmarks (eRO-QPE1 & eRO-QPE2)",
+            "Hammerstein+ 2023 Sample (30 ZTF TDEs for RQ3)",
+        ]
+    )
+
+    if "ASASSN-14ko" in target_choice:
+        p23_file = ROOT / "data/raw/ASASSN-14ko_payne2023_swift_optical.csv"
+        p21_file = ROOT / "data/raw/ASASSN-14ko_payne2021_asassn_photometry.csv"
+        
+        if p23_file.exists():
+            df_14ko = pd.read_csv(p23_file)
+            st.markdown(
+                '<div class="result-box">'
+                '<b>ASASSN-14ko in ESO 253-G003:</b> Orbital period P0 = 115.2 days, period derivative '
+                'Pdot = -0.0026 (orbital decay due to energy dissipation during partial tidal stripping). '
+                'Multi-band follow-up dataset contains 15,058 photometric points across Swift UVOT and ground optical bands.'
+                '</div>',
+                unsafe_allow_html=True,
+            )
+            
+            bands = sorted(df_14ko["Band"].dropna().unique().tolist())
+            selected_bands = st.multiselect("Select photometric bands:", bands, default=bands[:4] if len(bands) >= 4 else bands)
+            
+            sub_14ko = df_14ko[df_14ko["Band"].isin(selected_bands)]
+            fig_real = go.Figure()
+            for b in selected_bands:
+                b_df = sub_14ko[sub_14ko["Band"] == b].sort_values("MJD")
+                fig_real.add_trace(go.Scatter(
+                    x=b_df["MJD"],
+                    y=b_df["Lum"],
+                    error_y=dict(array=b_df["e_Lum"], visible=True, thickness=0.6, width=0),
+                    mode="markers",
+                    marker=dict(size=3),
+                    name=f"Band {b}"
+                ))
+            fig_real.update_layout(
+                title="ASASSN-14ko Light Curve (Payne et al. 2023)",
+                xaxis_title="MJD [days]",
+                yaxis_title="Luminosity [erg/s]",
+                **PLOT_THEME
+            )
+            st.plotly_chart(fig_real, use_container_width=True)
+        elif p21_file.exists():
+            df_21 = pd.read_csv(p21_file)
+            st.dataframe(df_21.head(50), use_container_width=True)
+
+    elif "AT2020vdq" in target_choice:
+        vdq_file = ROOT / "data/raw/AT2020vdq_alerce_detections.csv"
+        if vdq_file.exists():
+            df_vdq = pd.read_csv(vdq_file).sort_values("mjd")
+            st.markdown(
+                '<div class="result-box">'
+                '<b>AT2020vdq (ZTF20acaazkt):</b> Repeating TDE with two distinct flares separated by '
+                'delta_t = 947 days (Somalwar+ 2023). Flare 2 is ~5x more luminous and rises faster than Flare 1. '
+                'Notice: A third flare was predicted for early 2026 but failed to appear (Hinkle+ 2026).'
+                '</div>',
+                unsafe_allow_html=True,
+            )
+            fig_vdq = go.Figure()
+            fid_dict = {1: ("ZTF-g", "#2a56c6"), 2: ("ZTF-r", "#c0392b"), 3: ("ZTF-i", "#27ae60")}
+            for fid_val, (f_name, f_col) in fid_dict.items():
+                sub = df_vdq[df_vdq["fid"] == fid_val]
+                if not sub.empty:
+                    fig_vdq.add_trace(go.Scatter(
+                        x=sub["mjd"],
+                        y=sub["magpsf"],
+                        error_y=dict(array=sub["sigmapsf"], visible=True, thickness=0.8, width=0),
+                        mode="markers",
+                        marker=dict(size=6, color=f_col),
+                        name=f_name
+                    ))
+            fig_vdq.update_yaxes(autorange="reversed")
+            fig_vdq.update_layout(
+                title="AT2020vdq (ZTF20acaazkt) Photometry from ALeRCE Broker",
+                xaxis_title="MJD [days]",
+                yaxis_title="PSF Magnitude (reversed)",
+                **PLOT_THEME
+            )
+            st.plotly_chart(fig_vdq, use_container_width=True)
+
+    elif "AT2024tvd" in target_choice:
+        tvd_file = ROOT / "data/raw/AT2024tvd_alerce_detections.csv"
+        if tvd_file.exists():
+            df_tvd = pd.read_csv(tvd_file).sort_values("mjd")
+            st.markdown(
+                '<div class="result-box">'
+                '<b>AT2024tvd (ZTF22aaigqsr):</b> First confirmed off-nuclear TDE detected from optical surveys (Yao et al. 2025). '
+                'Spatial offset = 0.914 arcsec = 0.808 kpc from host galaxy nucleus (z = 0.045). '
+                'Estimated black hole mass M_BH ~ 10^6 M_sun (at least 10x lower than host central SMBH). '
+                'Directly matches our recoiling / wandering SMBH physical scenario.'
+                '</div>',
+                unsafe_allow_html=True,
+            )
+            fig_tvd = go.Figure()
+            fid_dict = {1: ("ZTF-g", "#2a56c6"), 2: ("ZTF-r", "#c0392b")}
+            for fid_val, (f_name, f_col) in fid_dict.items():
+                sub = df_tvd[df_tvd["fid"] == fid_val]
+                if not sub.empty:
+                    fig_tvd.add_trace(go.Scatter(
+                        x=sub["mjd"],
+                        y=sub["magpsf"],
+                        error_y=dict(array=sub["sigmapsf"], visible=True, thickness=0.8, width=0),
+                        mode="markers",
+                        marker=dict(size=6, color=f_col),
+                        name=f_name
+                    ))
+            fig_tvd.update_yaxes(autorange="reversed")
+            fig_tvd.update_layout(
+                title="AT2024tvd (ZTF22aaigqsr) Offset TDE Photometry",
+                xaxis_title="MJD [days]",
+                yaxis_title="PSF Magnitude (reversed)",
+                **PLOT_THEME
+            )
+            st.plotly_chart(fig_tvd, use_container_width=True)
+
+    elif "AT2022dbl" in target_choice:
+        dbl_file = ROOT / "data/raw/AT2022dbl_alerce_detections.csv"
+        if dbl_file.exists():
+            df_dbl = pd.read_csv(dbl_file).sort_values("mjd")
+            st.markdown(
+                '<div class="result-box">'
+                '<b>AT2022dbl (ZTF18aabdajx / ASASSN-22ci):</b> Repeating TDE with two recurring flares separated by '
+                'delta_t ~ 700 days at z = 0.0284. Third flare expected in early 2026 was not detected down to >30x fainter limits.'
+                '</div>',
+                unsafe_allow_html=True,
+            )
+            fig_dbl = go.Figure()
+            fid_dict = {1: ("ZTF-g", "#2a56c6"), 2: ("ZTF-r", "#c0392b")}
+            for fid_val, (f_name, f_col) in fid_dict.items():
+                sub = df_dbl[df_dbl["fid"] == fid_val]
+                if not sub.empty:
+                    fig_dbl.add_trace(go.Scatter(
+                        x=sub["mjd"],
+                        y=sub["magpsf"],
+                        error_y=dict(array=sub["sigmapsf"], visible=True, thickness=0.8, width=0),
+                        mode="markers",
+                        marker=dict(size=6, color=f_col),
+                        name=f_name
+                    ))
+            fig_dbl.update_yaxes(autorange="reversed")
+            fig_dbl.update_layout(
+                title="AT2022dbl (ZTF18aabdajx) Photometry",
+                xaxis_title="MJD [days]",
+                yaxis_title="PSF Magnitude (reversed)",
+                **PLOT_THEME
+            )
+            st.plotly_chart(fig_dbl, use_container_width=True)
+
+    elif "Empirical Jitter Benchmarks" in target_choice:
+        qpe_file = ROOT / "data/raw/qpe_jitter_priors.csv"
+        if qpe_file.exists():
+            df_qpe = pd.read_csv(qpe_file)
+            st.markdown(
+                '<div class="annotation">'
+                'Comparison of timing regularity across real astrophysical repeating accretion events. '
+                'eRO-QPE1 provides an empirical upper bound on observational chaos (sigma/T0 ~ 0.18), '
+                'while eRO-QPE2 represents a highly stable clock (sigma/T0 ~ 0.016). '
+                'ASASSN-14ko exhibits low jitter (sigma/T0 ~ 0.019) accompanied by a measurable negative Pdot.'
+                '</div>',
+                unsafe_allow_html=True,
+            )
+            st.dataframe(df_qpe, use_container_width=True)
+            
+            fig_bar = go.Figure()
+            fig_bar.add_trace(go.Bar(
+                x=df_qpe["system"],
+                y=df_qpe["jitter_ratio"],
+                marker_color=["#c0392b", "#27ae60", "#2a56c6"],
+                text=[f"sigma/T0 = {v:.3f}" for v in df_qpe["jitter_ratio"]],
+                textposition="auto"
+            ))
+            fig_bar.update_layout(
+                title="Empirical Relative Jitter (sigma / T0) Across Benchmark Sources",
+                xaxis_title="Astrophysical System",
+                yaxis_title="sigma / T0",
+                **PLOT_THEME
+            )
+            st.plotly_chart(fig_bar, use_container_width=True)
+
+    elif "Hammerstein" in target_choice:
+        ham_file = ROOT / "data/raw/ztf_30_tdes_hammerstein2023.csv"
+        if ham_file.exists():
+            df_ham = pd.read_csv(ham_file)
+            st.markdown(
+                '<div class="annotation">'
+                'Gold-standard reference sample of 30 ZTF Tidal Disruption Events from Hammerstein et al. 2023 (ApJ 942, 9). '
+                'Contains confirmed spectroscopic classifications (TDE-H: hydrogen-rich, TDE-He: helium-rich, '
+                'TDE-H+He: both) and spectroscopic redshifts. Used for false-alarm and misclassification testing (RQ3).'
+                '</div>',
+                unsafe_allow_html=True,
+            )
+            c1, c2 = st.columns(2)
+            c1.markdown("#### Sample Table")
+            c1.dataframe(df_ham[["Name", "ZTF", "Spec", "zspec", "_RA", "_DE"]], use_container_width=True)
+            
+            c2.markdown("#### Spectral Class Breakdown")
+            spec_counts = df_ham["Spec"].value_counts()
+            fig_pie = go.Figure(data=[go.Pie(labels=spec_counts.index, values=spec_counts.values, hole=0.3)])
+            fig_pie.update_layout(**PLOT_THEME, title="ZTF TDE Spectral Types")
+            c2.plotly_chart(fig_pie, use_container_width=True)
+
 
 # ---------------------------------------------------------------------------
 # Footer

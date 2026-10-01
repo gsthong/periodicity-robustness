@@ -1,0 +1,4 @@
+system,type,mean_period,period_unit,jitter_std,jitter_ratio,p_dot,n_events,regime,reference
+eRO-QPE1,"QPE (X-ray, Chaotic)",18.5,hours,3.3,0.178,0.0,92,Chaotic / High Jitter,"Arcodia+ 2021; Chakraborty+ 2024 (ApJ 965, 12)"
+eRO-QPE2,"QPE (X-ray, Clockwork)",2.45,hours,0.04,0.016,0.0,45,Stable / Clockwork,Arcodia+ 2021; Arcodia+ 2024
+ASASSN-14ko,Repeating TDE (Optical/UV),115.2,days,2.2,0.019,-0.0026,30,Quasi-periodic with Orbital Decay (Pdot),"Payne+ 2021, 2022, 2023"

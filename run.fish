@@ -29,6 +29,9 @@ switch $argv[1]
         echo "Cài xong."
     case pip
         $PIP install $argv[2..]
+    case fetch
+        echo "=== Tải và cập nhật dữ liệu thật (ALeRCE + VizieR) ==="
+        $PY fetch_real_data.py $argv[2..]
     case '*'
-        echo "Dùng: fish run.fish [physics|simulate|mc|dashboard|install|pip <gói>]"
+        echo "Dùng: fish run.fish [physics|simulate|mc|dashboard|fetch|install|pip <gói>]"
 end
