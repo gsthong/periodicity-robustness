@@ -174,16 +174,20 @@ def save_qpe_jitter_priors():
 # ---------------------------------------------------------------------------
 # TẢI DỮ LIỆU TỪ ALERCE (ZTF Detections & Non-Detections)
 # ---------------------------------------------------------------------------
-def fetch_alerce_target(oid, name):
+def fetch_alerce_target(oid, name, force=False):
+    det_path = RAW_DIR / f"{name}_alerce_detections.csv"
+    nondet_path = RAW_DIR / f"{name}_alerce_non_detections.csv"
+    
+    if not force and det_path.exists() and det_path.stat().st_size > 100:
+        print(f"  * {name}: Đã có sẵn file ({det_path.stat().st_size} bytes). Bỏ qua (thêm --force để tải lại).")
+        return pd.read_csv(det_path), None
+
     from alerce.core import Alerce
     print(f"--> Đang tải ALeRCE cho {name} ({oid})...")
     a = Alerce()
     try:
         dets = a.query_detections(oid, format="pandas")
         non_dets = a.query_non_detections(oid, format="pandas")
-        
-        det_path = RAW_DIR / f"{name}_alerce_detections.csv"
-        nondet_path = RAW_DIR / f"{name}_alerce_non_detections.csv"
         
         dets.to_csv(det_path, index=False)
         non_dets.to_csv(nondet_path, index=False)
@@ -197,7 +201,13 @@ def fetch_alerce_target(oid, name):
 # ---------------------------------------------------------------------------
 # TẢI DỮ LIỆU TỪ VIZIER (ASASSN-14ko & Mẫu 30 ZTF TDEs)
 # ---------------------------------------------------------------------------
-def fetch_vizier_asassn14ko():
+def fetch_vizier_asassn14ko(force=False):
+    p23 = RAW_DIR / "ASASSN-14ko_payne2023_swift_optical.csv"
+    p21 = RAW_DIR / "ASASSN-14ko_payne2021_asassn_photometry.csv"
+    if not force and p23.exists() and p23.stat().st_size > 1000 and p21.exists() and p21.stat().st_size > 1000:
+        print("  * ASASSN-14ko: Đã có sẵn dữ liệu đầy đủ từ Payne+ 2021/2022/2023. Bỏ qua.")
+        return
+
     from astroquery.vizier import Vizier
     print("--> Đang tải ASASSN-14ko từ VizieR (Harvard Mirror)...")
     v = Vizier(vizier_server="vizier.cfa.harvard.edu", columns=["*"], row_limit=-1)
@@ -205,7 +215,6 @@ def fetch_vizier_asassn14ko():
     # Payne+ 2021 (J/ApJ/910/125)
     try:
         t21 = v.get_catalogs("J/ApJ/910/125")[0].to_pandas()
-        p21 = RAW_DIR / "ASASSN-14ko_payne2021_asassn_photometry.csv"
         t21.to_csv(p21, index=False)
         print(f"  + Payne+ 2021 (ASAS-SN): {len(t21)} dòng -> {p21}")
     except Exception as e:
@@ -226,19 +235,22 @@ def fetch_vizier_asassn14ko():
     # Payne+ 2023 (J/ApJ/951/134)
     try:
         t23 = v.get_catalogs("J/ApJ/951/134")[0].to_pandas()
-        p23 = RAW_DIR / "ASASSN-14ko_payne2023_swift_optical.csv"
         t23.to_csv(p23, index=False)
         print(f"  + Payne+ 2023 (Swift UV/Opt): {len(t23)} dòng -> {p23}")
     except Exception as e:
         print(f"  ! Lỗi Payne 2023: {e}")
 
-def fetch_hammerstein_ztf_sample():
+def fetch_hammerstein_ztf_sample(force=False):
+    p = RAW_DIR / "ztf_30_tdes_hammerstein2023.csv"
+    if not force and p.exists() and p.stat().st_size > 500:
+        print(f"  * Hammerstein+ 2023: Đã có sẵn ({p.name}). Bỏ qua.")
+        return
+
     from astroquery.vizier import Vizier
     print("--> Đang tải mẫu 30 ZTF TDEs từ Hammerstein+ 2023 (J/ApJ/942/9)...")
     try:
         v = Vizier(vizier_server="vizier.cfa.harvard.edu", columns=["*"], row_limit=-1)
         t = v.get_catalogs("J/ApJ/942/9")["J/ApJ/942/9/table1"].to_pandas()
-        p = RAW_DIR / "ztf_30_tdes_hammerstein2023.csv"
         t.to_csv(p, index=False)
         print(f"  + Hammerstein+ 2023: {len(t)} TDEs -> {p}")
     except Exception as e:
@@ -268,18 +280,20 @@ def main():
         "AT2022dbl": "ZTF18aabdajx"
     }
     
-    targets_to_run = sys.argv[1:] if len(sys.argv) > 1 else ["ALL"]
+    force = "--force" in sys.argv
+    clean_argv = [a for a in sys.argv[1:] if a != "--force"]
+    targets_to_run = clean_argv if len(clean_argv) > 0 else ["ALL"]
     
     if "ALL" in targets_to_run or any(t in targets_to_run for t in alerce_map):
         for name, oid in alerce_map.items():
             if "ALL" in targets_to_run or name in targets_to_run:
-                fetch_alerce_target(oid, name)
+                fetch_alerce_target(oid, name, force=force)
                 
     if "ALL" in targets_to_run or "ASASSN-14ko" in targets_to_run:
-        fetch_vizier_asassn14ko()
+        fetch_vizier_asassn14ko(force=force)
         
     if "ALL" in targets_to_run or "hammerstein" in [t.lower() for t in targets_to_run]:
-        fetch_hammerstein_ztf_sample()
+        fetch_hammerstein_ztf_sample(force=force)
         
     print("\n================================================================")
     print("   HOÀN THÀNH TẢI DỮ LIỆU! CÁC TẬP TIN TRONG data/raw/:")
