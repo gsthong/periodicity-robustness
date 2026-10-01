@@ -534,8 +534,18 @@ with tab_mc:
         # Null Test benchmark lines if available
         if null_path.exists():
             df_null = pd.read_csv(null_path)
-            rn_rate = df_null.loc[df_null["test_type"] == "red_noise", "ls_false_alarm_rate"].values[0] * 100
-            rf_rate = df_null.loc[df_null["test_type"] == "random_flares", "ls_false_alarm_rate"].values[0] * 100
+            rn_subset = df_null.loc[df_null["test_type"] == "red_noise"]
+            rf_subset = df_null.loc[df_null["test_type"] == "random_flares"]
+
+            if "ls_false_alarm_rate" in df_null.columns:
+                rn_rate = float(rn_subset["ls_false_alarm_rate"].values[0] * 100) if not rn_subset.empty else 0.0
+                rf_rate = float(rf_subset["ls_false_alarm_rate"].values[0] * 100) if not rf_subset.empty else 0.0
+            elif "ls_claimed_detection" in df_null.columns:
+                rn_rate = float(rn_subset["ls_claimed_detection"].mean() * 100) if not rn_subset.empty else 0.0
+                rf_rate = float(rf_subset["ls_claimed_detection"].mean() * 100) if not rf_subset.empty else 0.0
+            else:
+                rn_rate, rf_rate = 0.0, 0.0
+
             fig_mc.add_hline(y=rn_rate, line_dash="dot", line_color="#78909C", line_width=1.2,
                              annotation_text=f"Null 1: Red noise FAR ({rn_rate:.1f}%)", annotation_position="bottom right")
             fig_mc.add_hline(y=rf_rate, line_dash="dashdot", line_color="#B0BEC5", line_width=1.2,
@@ -594,7 +604,23 @@ with tab_mc:
         with col_b:
             if null_path.exists():
                 st.markdown("### Null Hypothesis Test (False Alarm Rates)")
-                st.dataframe(df_null, width="stretch")
+                if "ls_claimed_detection" in df_null.columns:
+                    null_summary = df_null.groupby("test_type").agg(
+                        N=("realization_id", "count"),
+                        naive_fap_pct=("ls_fap_under_01", lambda x: f"{x.mean()*100:.1f}%"),
+                        ls_far_pct=("ls_claimed_detection", lambda x: f"{x.mean()*100:.1f}%"),
+                        peak_far_pct=("peak_claimed_detection", lambda x: f"{x.mean()*100:.1f}%"),
+                    ).reset_index()
+                    null_summary.columns = [
+                        "Null Model",
+                        "N",
+                        "Naive FAP < 0.01",
+                        "LS Claimed (|ΔP|≤15%)",
+                        "Peak Claimed (|ΔP|≤15%)",
+                    ]
+                    st.dataframe(null_summary.set_index("Null Model"), width="stretch")
+                else:
+                    st.dataframe(df_null, width="stretch")
                 st.caption(
                     "Null 1 (Red noise): Pure power-law noise P(f) ~ f^-2.<br>"
                     "Null 2 (Random flares): Poisson/Uniform flares without periodicity.<br>"
@@ -634,7 +660,7 @@ with tab_real:
         c4.metric("ZTF TDE Reference Sample", "30 Objects")
 
         st.markdown("### Master catalog of real repeating & offset TDE systems")
-        st.dataframe(df_meta, use_container_width=True)
+        st.dataframe(df_meta, width="stretch")
     else:
         st.warning("Master catalog not found. Run `python fetch_real_data.py` to generate.")
 
@@ -689,10 +715,10 @@ with tab_real:
                 yaxis_title="Luminosity [erg/s]",
                 **PLOT_THEME
             )
-            st.plotly_chart(fig_real, use_container_width=True)
+            st.plotly_chart(fig_real, width="stretch")
         elif p21_file.exists():
             df_21 = pd.read_csv(p21_file)
-            st.dataframe(df_21.head(50), use_container_width=True)
+            st.dataframe(df_21.head(50), width="stretch")
 
     elif "AT2020vdq" in target_choice:
         vdq_file = ROOT / "data/raw/AT2020vdq_alerce_detections.csv"
@@ -726,7 +752,7 @@ with tab_real:
                 yaxis_title="PSF Magnitude (reversed)",
                 **PLOT_THEME
             )
-            st.plotly_chart(fig_vdq, use_container_width=True)
+            st.plotly_chart(fig_vdq, width="stretch")
 
     elif "AT2024tvd" in target_choice:
         tvd_file = ROOT / "data/raw/AT2024tvd_alerce_detections.csv"
@@ -761,7 +787,7 @@ with tab_real:
                 yaxis_title="PSF Magnitude (reversed)",
                 **PLOT_THEME
             )
-            st.plotly_chart(fig_tvd, use_container_width=True)
+            st.plotly_chart(fig_tvd, width="stretch")
 
     elif "AT2022dbl" in target_choice:
         dbl_file = ROOT / "data/raw/AT2022dbl_alerce_detections.csv"
@@ -794,7 +820,7 @@ with tab_real:
                 yaxis_title="PSF Magnitude (reversed)",
                 **PLOT_THEME
             )
-            st.plotly_chart(fig_dbl, use_container_width=True)
+            st.plotly_chart(fig_dbl, width="stretch")
 
     elif "Empirical Jitter Benchmarks" in target_choice:
         qpe_file = ROOT / "data/raw/qpe_jitter_priors.csv"
@@ -809,7 +835,7 @@ with tab_real:
                 '</div>',
                 unsafe_allow_html=True,
             )
-            st.dataframe(df_qpe, use_container_width=True)
+            st.dataframe(df_qpe, width="stretch")
             
             fig_bar = go.Figure()
             fig_bar.add_trace(go.Bar(
@@ -825,7 +851,7 @@ with tab_real:
                 yaxis_title="sigma / T0",
                 **PLOT_THEME
             )
-            st.plotly_chart(fig_bar, use_container_width=True)
+            st.plotly_chart(fig_bar, width="stretch")
 
     elif "Hammerstein" in target_choice:
         ham_file = ROOT / "data/raw/ztf_30_tdes_hammerstein2023.csv"
@@ -841,13 +867,13 @@ with tab_real:
             )
             c1, c2 = st.columns(2)
             c1.markdown("#### Sample Table")
-            c1.dataframe(df_ham[["Name", "ZTF", "Spec", "zspec", "_RA", "_DE"]], use_container_width=True)
+            c1.dataframe(df_ham[["Name", "ZTF", "Spec", "zspec", "_RA", "_DE"]], width="stretch")
             
             c2.markdown("#### Spectral Class Breakdown")
             spec_counts = df_ham["Spec"].value_counts()
             fig_pie = go.Figure(data=[go.Pie(labels=spec_counts.index, values=spec_counts.values, hole=0.3)])
             fig_pie.update_layout(**PLOT_THEME, title="ZTF TDE Spectral Types")
-            c2.plotly_chart(fig_pie, use_container_width=True)
+            c2.plotly_chart(fig_pie, width="stretch")
 
     # Thêm hiển thị kết quả khớp ephemeris ASASSN-14ko nếu có
     eph_file = ROOT / "data/processed/asassn14ko_ephemeris_results.csv"
@@ -855,7 +881,7 @@ with tab_real:
         st.markdown("---")
         st.markdown("### Fitted Ephemeris & Orbital Decay in ASASSN-14ko")
         df_eph = pd.read_csv(eph_file)
-        st.dataframe(df_eph, use_container_width=True)
+        st.dataframe(df_eph, width="stretch")
 
 
 # ============================================================
@@ -910,7 +936,7 @@ with tab_rq3:
                 yaxis_title="Pipeline Rejection Rate (%)",
                 yaxis_range=[-5, 105],
             )
-            st.plotly_chart(fig_off, use_container_width=True)
+            st.plotly_chart(fig_off, width="stretch")
 
             st.markdown(
                 '<div class="warn-box">'
@@ -940,7 +966,7 @@ with tab_rq3:
                 xaxis_title="Predicted Class Label",
                 yaxis_title="True Astronomical Source",
             )
-            st.plotly_chart(fig_mat, use_container_width=True)
+            st.plotly_chart(fig_mat, width="stretch")
 
             st.markdown(
                 '<div class="result-box">'
