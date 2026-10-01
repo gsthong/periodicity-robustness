@@ -21,13 +21,13 @@ from detect import lomb_scargle_detect, find_flare_peaks, peak_based_period
 
 # ── Tham số thí nghiệm ──────────────────────────────────────────────────────
 MC_PARAMS = dict(
-    T0             = 100.0,   # chu kỳ danh định [ngày]
-    n_flares       = 10,      # số bùng sáng mô phỏng
-    n_realizations = 200,     # lần lặp mỗi giá trị jitter
-    duration       = 1200.0,  # tổng thời gian quan sát [ngày]
-    noise_sigma    = 0.05,    # nhiễu photometric
+    T0             = 100.0,   # chu ky danh dinh [ngay]
+    n_flares       = 6,       # so bung sang mo phong (giam xuong de kho hon)
+    n_realizations = 200,     # lan lap moi gia tri jitter
+    duration       = 1000.0,  # tong thoi gian quan sat [ngay]
+    noise_sigma    = 0.12,    # nhieu photometric (tang len de kho hon)
 )
-JITTER_RATIOS = np.linspace(0.0, 0.5, 21)   # σ_jitter / T0
+JITTER_RATIOS = np.linspace(0.0, 1.0, 21)   # sigma_jitter / T0 (mo rong den 1.0)
 
 OUT_DIR = Path(__file__).parent.parent / "data" / "processed"
 OUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -46,16 +46,30 @@ def detect_one(record: dict) -> dict:
     ls_res = lomb_scargle_detect(
         t_obs, flux, flux_e,
         p_min=T0 * 0.3, p_max=T0 * 3.0,
-        fap_method="baluev",   # nhanh hơn bootstrap khi chạy hàng loạt
+        fap_method="baluev",
         fap_thresh=0.01,
         n_bootstrap=100,
     )
     ls_detected = ls_res["detected"]
     ls_period   = ls_res["best_period"]
-    ls_period_err = abs(ls_period - T0) / T0   # sai số tương đối
+    ls_period_err = abs(ls_period - T0) / T0
 
-    # --- Phương pháp theo đỉnh ---
-    peaks = find_flare_peaks(t_obs, flux, prominence=0.2)
+    # --- Peak method: smooth first, then find peaks ---
+    # Interpolate to uniform grid for smoothing, then back
+    from scipy.ndimage import uniform_filter1d
+    from scipy.interpolate import interp1d
+    if len(t_obs) > 10:
+        t_uniform = np.linspace(t_obs[0], t_obs[-1], len(t_obs))
+        flux_interp = interp1d(t_obs, flux, kind='linear', fill_value='extrapolate')(t_uniform)
+        smooth_n = max(3, int(T0 * 0.15 / np.median(np.diff(t_obs))))
+        flux_smooth = uniform_filter1d(flux_interp, size=smooth_n)
+        peaks = find_flare_peaks(
+            t_uniform, flux_smooth,
+            prominence=0.25,
+            distance_days=T0 * 0.45,
+        )
+    else:
+        peaks = np.array([])
     P_peak, P_std = peak_based_period(peaks)
 
     # Coi là phát hiện nếu: có ≥ 3 đỉnh VÀ sai số chu kỳ < 30%

@@ -8,7 +8,13 @@ Dán từng khối code vào cell Jupyter, hoặc chạy trực tiếp.
 # Cell 1: Import
 # ─────────────────────────────────────────────────────────
 import sys, numpy as np, matplotlib.pyplot as plt
-sys.path.insert(0, '../src')
+from pathlib import Path
+import matplotlib
+matplotlib.use('Agg')
+PROJECT = Path(__file__).parent.parent
+OUT = PROJECT / 'data' / 'processed'
+OUT.mkdir(parents=True, exist_ok=True)
+sys.path.insert(0, str(PROJECT / 'src'))
 from physics import (
     tidal_radius, orbital_period_days, precession_per_orbit,
     stream_intersection_radius, beta_factor, example_summary, AU, RSUN
@@ -36,8 +42,9 @@ ax.axvline(1e6, ls='--', color='orange', label='10⁶ M☉')
 ax.axvline(1e7, ls=':', color='red',    label='10⁷ M☉')
 ax.legend(); ax.grid(True, which='both', alpha=0.3)
 plt.tight_layout()
-plt.savefig('../data/processed/tidal_radius_vs_mass.png', dpi=150)
-plt.show()
+plt.savefig(OUT / 'tidal_radius_vs_mass.png', dpi=150)
+print(f'Saved: {OUT}/tidal_radius_vs_mass.png')
+plt.close()
 
 # ─────────────────────────────────────────────────────────
 # Cell 4: Tuế sai vs trục bán lớn
@@ -55,8 +62,9 @@ ax.set_ylabel('Tuế sai mỗi vòng [độ]', fontsize=12)
 ax.set_title(f'Tuế sai Schwarzschild, M_BH = 10⁶ M☉')
 ax.legend(); ax.grid(True, which='both', alpha=0.3)
 plt.tight_layout()
-plt.savefig('../data/processed/precession_vs_a.png', dpi=150)
-plt.show()
+plt.savefig(OUT / 'precession_vs_a.png', dpi=150)
+print(f'Saved: {OUT}/precession_vs_a.png')
+plt.close()
 
 # ─────────────────────────────────────────────────────────
 # Cell 5: Kiểm tra điểm tự giao dòng khí

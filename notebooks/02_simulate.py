@@ -5,7 +5,13 @@ Mục tiêu: xác nhận bằng mắt rằng mô hình bùng sáng trông hợp 
 """
 
 import sys, numpy as np, matplotlib.pyplot as plt
-sys.path.insert(0, '../src')
+from pathlib import Path
+PROJECT = Path(__file__).parent.parent
+OUT = PROJECT / 'data' / 'processed'
+OUT.mkdir(parents=True, exist_ok=True)
+sys.path.insert(0, str(PROJECT / 'src'))
+import matplotlib
+matplotlib.use('Agg')  # headless – không cần màn hình
 from simulate import ztf_like_cadence, make_flare_times, simulate_lightcurve
 
 # ─────────────────────────────────────────────────────────
@@ -39,8 +45,9 @@ for i, jit in enumerate(jitters):
 axes[-1].set_xlabel('Thời gian [ngày]')
 fig.suptitle('Tác động của jitter lên dạng light curve', fontsize=13, y=1.01)
 plt.tight_layout()
-plt.savefig('../data/processed/jitter_comparison.png', dpi=150, bbox_inches='tight')
-plt.show()
+plt.savefig(OUT / 'jitter_comparison.png', dpi=150, bbox_inches='tight')
+print(f'Saved: {OUT}/jitter_comparison.png')
+plt.close()
 
 # ─────────────────────────────────────────────────────────
 # Cell 3: Tác động của drift (mất năng lượng)
@@ -59,5 +66,6 @@ for i, (drft, lbl) in enumerate([(0.0, 'Không drift'), (0.003, 'Drift +0.3%/vò
     axes[i].set_title(lbl); axes[i].set_ylabel('Flux')
 axes[-1].set_xlabel('Thời gian [ngày]')
 plt.tight_layout()
-plt.savefig('../data/processed/drift_comparison.png', dpi=150)
-plt.show()
+plt.savefig(OUT / 'drift_comparison.png', dpi=150)
+print(f'Saved: {OUT}/drift_comparison.png')
+plt.close()
