@@ -1,28 +1,29 @@
 """
-simulator.py – Modular, Config-Driven Transient Time-Series Simulator
+simulator.py — Modular, Config-Driven Transient Time-Series Simulator
 =====================================================================
-Heart of the framework: reproduces realistic non-linear repeating flares
-under precise control of physical and observational parameters:
 
-  - Intrinsic period P0
+Reproduces realistic non-linear repeating flares under precise control of
+physical and observational parameters:
+
+  - Intrinsic period ``P0``
   - Jitter Model:
-      * 'none' (clockwork)
-      * 'non_accumulating' (Model A: t_n = n*P0 + eps_n)
-      * 'accumulating'     (Model B: t_n = t_{n-1} + P0 + eps_n)
-  - Period Drift dP/dt (Keplerian orbital energy loss / secular decay)
-  - Interval Distribution: Lognormal strictly positive (no time-inversions)
-  - Missing Event Rate (fraction of flares completely missed/quenched)
-  - Pulse profile: Asymmetric (fast Gaussian rise, exponential decay)
+      * ``'none'`` (ideal clockwork)
+      * ``'non_accumulating'`` (Model A: ``t_n = t_0 + n*P0 + eps_n``)
+      * ``'accumulating'``     (Model B: ``t_n = t_{n-1} + Delta_t_n``, lognormal positive intervals)
+  - Secular period drift ``dP/dt`` (Keplerian orbital energy loss)
+  - Missing event rate (quenched/missed flares)
+  - Asymmetric flare profile (Gaussian rise, exponential decay)
   - Photometric noise / SNR
 """
 
-import numpy as np
-from dataclasses import dataclass, field
-from typing import Optional, Tuple, Dict, Any, List
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Optional, Dict, Any
+import numpy as np
 import yaml
 
-from cadence import uniform_cadence, ztf_cadence
+from .cadence import uniform_cadence, ztf_cadence
+from .seeding import make_rng
 
 
 @dataclass
@@ -65,41 +66,46 @@ def generate_burst_times(
     rng: Optional[np.random.Generator] = None,
 ) -> np.ndarray:
     """
-    Generates physically valid flare arrival times.
-    Supports Model A (non-accumulating) and Model B (accumulating).
-    Uses lognormal / strict order preservation to prevent event inversions.
+    Generate physically valid, monotonically increasing flare arrival times.
+
+    All models anchor the first burst around ``t_start``:
+      - ``none``: ``t_n = t_start + n * P0 + 0.5 * dP/dt * P0 * n^2``
+      - ``non_accumulating`` (Model A): ``t_ideal + eps_n`` with clipped Gaussian wobble
+      - ``accumulating`` (Model B): ``t_0 = t_start``, followed by ``n_flares - 1``
+        strictly positive lognormal inter-arrival intervals with mean
+        ``mu_k = max(0.1 * P0, P0 * (1 + dP/dt * k))`` and standard deviation ``jitter_sigma``.
     """
-    rng = rng or np.random.default_rng(0)
+    rng = rng or make_rng(0)
+    if n_flares <= 0:
+        return np.array([], dtype=float)
+    if n_flares == 1:
+        return np.array([float(t_start)], dtype=float)
 
     if jitter_model == "none" or jitter_sigma <= 0:
-        # Ideal clockwork with drift: t_n = t_start + n*P0 + 0.5*drift*P0*n^2
-        n = np.arange(n_flares)
+        n = np.arange(n_flares, dtype=float)
         times = t_start + n * P0 + 0.5 * period_drift * P0 * (n ** 2)
     elif jitter_model == "non_accumulating":
-        # Model A: wobbles around an ideal ephemeris t_n = n*P0 + eps_n
-        n = np.arange(n_flares)
+        n = np.arange(n_flares, dtype=float)
         t_ideal = t_start + n * P0 + 0.5 * period_drift * P0 * (n ** 2)
-        # Jitter perturbation: truncated to avoid order inversion
         max_pert = 0.45 * P0
         eps = np.clip(rng.normal(0.0, jitter_sigma, n_flares), -max_pert, max_pert)
         times = np.maximum.accumulate(t_ideal + eps)
     elif jitter_model == "accumulating":
-        # Model B: errors accumulate cycle to cycle
-        # Intervals drawn from lognormal distribution to ensure T_i > 0 strictly
-        mu = np.maximum(0.1 * P0, P0 * (1.0 + period_drift * np.arange(n_flares)))
+        # Anchor t_0 at t_start and draw n_flares - 1 positive lognormal intervals
+        k = np.arange(n_flares - 1, dtype=float)
+        mu = np.maximum(0.1 * P0, P0 * (1.0 + period_drift * k))
         var = float(jitter_sigma ** 2)
         s2 = np.log(1.0 + var / (mu ** 2))
         s = np.sqrt(s2)
         m = np.log(mu) - 0.5 * s2
-        intervals = np.exp(rng.normal(m, s, n_flares))
-        times = t_start + np.cumsum(intervals)
+        intervals = np.exp(rng.normal(m, s))
+        times = np.concatenate([[t_start], t_start + np.cumsum(intervals)])
     else:
         raise ValueError(f"Unknown jitter model: {jitter_model}")
 
     # Simulate missing events (quenched accretion or dropout)
     if missing_event_rate > 0 and len(times) > 3:
         keep_mask = rng.random(len(times)) >= missing_event_rate
-        # Ensure at least 3 events survive
         if keep_mask.sum() >= 3:
             times = times[keep_mask]
 
@@ -115,12 +121,12 @@ def flare_lightcurve_profile(
     baseline: float = 0.0,
 ) -> np.ndarray:
     """
-    Computes smooth flare flux profile:
+    Compute smooth asymmetric flare flux profile:
       F(t) = A * exp(-0.5 * ((t - t0)/t_rise)^2)  for t < t0
       F(t) = A * exp(-(t - t0)/t_decay)           for t >= t0
     """
     if amplitudes is None:
-        amplitudes = np.ones(len(peak_times))
+        amplitudes = np.ones(len(peak_times), dtype=float)
 
     flux = np.full_like(t, baseline, dtype=float)
     for t0, amp in zip(peak_times, amplitudes):
@@ -137,9 +143,8 @@ def simulate_dataset(config: SimulationConfig) -> Dict[str, Any]:
     Full pipeline simulator: produces cadence, burst times, flux, and uncertainties
     from a single reproducible configuration object.
     """
-    rng = np.random.default_rng(config.seed)
+    rng = make_rng(config.seed)
 
-    # 1. Observation epochs (Cadence)
     if config.cadence_type == "uniform":
         t_obs = uniform_cadence(duration=config.duration, step=config.cadence_step)
     else:
@@ -151,7 +156,6 @@ def simulate_dataset(config: SimulationConfig) -> Dict[str, Any]:
             rng=rng,
         )
 
-    # 2. Flare arrival times
     burst_times = generate_burst_times(
         P0=config.P0,
         n_flares=config.n_flares,
@@ -162,10 +166,8 @@ def simulate_dataset(config: SimulationConfig) -> Dict[str, Any]:
         rng=rng,
     )
 
-    # 3. Flare amplitudes (lognormal variation ~15%)
     amps = config.peak_amplitude * np.exp(rng.normal(0.0, 0.15, len(burst_times)))
 
-    # 4. Light curve synthesis + Gaussian noise
     clean_flux = flare_lightcurve_profile(
         t=t_obs,
         peak_times=burst_times,
@@ -174,7 +176,7 @@ def simulate_dataset(config: SimulationConfig) -> Dict[str, Any]:
         t_decay=config.t_decay,
     )
 
-    noise_err = np.full_like(t_obs, config.photometric_noise)
+    noise_err = np.full_like(t_obs, config.photometric_noise, dtype=float)
     noisy_flux = clean_flux + rng.normal(0.0, config.photometric_noise, len(t_obs))
 
     return {

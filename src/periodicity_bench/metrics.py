@@ -1,12 +1,13 @@
 """
-metrics.py – Formal Evaluation Framework for Periodicity Recovery
+metrics.py — Formal Evaluation Framework for Periodicity Recovery
 =================================================================
+
 Core Thesis: Statistical Periodicity (R_sig) != Physical Period Recovery (R_reliable)
 
 Formal definitions:
   - D_sig      = 1[FAP < alpha]               (statistical significance)
   - D_correct  = 1[|P_hat - P0| / P0 < eps]   (physical period recovery within tolerance)
-  - D_reliable = D_sig * D_correct            (both statistically significant AND physically true)
+  - D_reliable = D_sig * D_correct            (statistically significant AND physically true)
 
 Corresponding rates:
   - R_sig      = P(D_sig = 1)
@@ -14,9 +15,10 @@ Corresponding rates:
   - R_reliable = P(D_reliable = 1)
 """
 
+from typing import Tuple, Dict, Any
 import numpy as np
 import pandas as pd
-from typing import Tuple, Dict, Any, Union
+from scipy.stats import norm
 
 
 def compute_detection_indicators(
@@ -26,26 +28,8 @@ def compute_detection_indicators(
     fap_threshold: float = 0.01,
     epsilon: float = 0.15,
 ) -> Dict[str, Any]:
-    """
-    Computes binary detection indicators and relative period error for a single candidate.
-
-    Parameters
-    ----------
-    fap           : False Alarm Probability from periodogram
-    p_hat         : Estimated candidate period (days)
-    p_true        : Ground-truth physical period (days)
-    fap_threshold : Statistical significance threshold (default alpha = 0.01)
-    epsilon       : Maximum allowable relative period error (default 15%)
-
-    Returns
-    -------
-    dict with keys:
-      period_error : float |P_hat - P_true| / P_true
-      d_sig        : bool (FAP < threshold)
-      d_correct    : bool (period_error < epsilon)
-      d_reliable   : bool (d_sig and d_correct)
-    """
-    if np.isnan(p_hat) or p_hat <= 0:
+    """Compute binary detection indicators and relative period error for a single candidate."""
+    if np.isnan(p_hat) or p_hat <= 0 or p_true <= 0:
         return {
             "period_error": np.nan,
             "d_sig": False,
@@ -53,8 +37,8 @@ def compute_detection_indicators(
             "d_reliable": False,
         }
 
-    period_error = abs(p_hat - p_true) / p_true
-    d_sig = bool(fap < fap_threshold)
+    period_error = float(abs(p_hat - p_true) / p_true)
+    d_sig = bool(np.isfinite(fap) and fap < fap_threshold)
     d_correct = bool(period_error < epsilon)
     d_reliable = bool(d_sig and d_correct)
 
@@ -72,23 +56,21 @@ def wilson_score_interval(
     confidence: float = 0.95,
 ) -> Tuple[float, float, float]:
     """
-    Computes Wilson score interval for binomial proportion p = k / n.
-    Essential for rigorous small-to-moderate sample Monte Carlo benchmarking.
+    Compute Wilson score interval for binomial proportion ``p = k / n``.
 
     Returns
     -------
-    center, ci_low, ci_high (clipped to [0, 1])
+    p, ci_low, ci_high (clipped to [0, 1])
     """
-    if n == 0:
+    if n <= 0:
         return 0.0, 0.0, 0.0
 
-    p = k / n
-    # z for two-sided normal quantile (1.96 for 95%)
-    z = 1.95996 if confidence == 0.95 else 2.57583  # 95% or 99%
+    p = float(k) / float(n)
+    z = float(norm.ppf(0.5 + confidence / 2.0))
     denom = 1.0 + (z ** 2) / n
     center = (p + (z ** 2) / (2.0 * n)) / denom
     half = (z * np.sqrt((p * (1.0 - p)) / n + (z ** 2) / (4.0 * (n ** 2)))) / denom
-    return p, max(0.0, center - half), min(1.0, center + half)
+    return p, max(0.0, float(center - half)), min(1.0, float(center + half))
 
 
 def aggregate_rates(
@@ -97,7 +79,7 @@ def aggregate_rates(
     method_prefix: str = "ls_",
 ) -> pd.DataFrame:
     """
-    Aggregates significance, period-recovery, and reliable-detection rates
+    Aggregate significance, period-recovery, and reliable-detection rates
     along with Wilson 95% confidence intervals and error percentiles (16, 50, 84%).
     """
     rows = []
@@ -107,10 +89,10 @@ def aggregate_rates(
     err_col = f"{method_prefix}period_error"
 
     for val, grp in df.groupby(group_col):
-        n = len(grp)
-        k_sig = grp[sig_col].sum()
-        k_cor = grp[cor_col].sum()
-        k_rel = grp[rel_col].sum()
+        n = int(len(grp))
+        k_sig = int(grp[sig_col].sum())
+        k_cor = int(grp[cor_col].sum())
+        k_rel = int(grp[rel_col].sum())
 
         r_sig, sig_lo, sig_hi = wilson_score_interval(k_sig, n)
         r_cor, cor_lo, cor_hi = wilson_score_interval(k_cor, n)
