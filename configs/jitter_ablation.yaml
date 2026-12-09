@@ -1,0 +1,12 @@
+# configs/jitter_ablation.yaml
+P0: 100.0
+n_flares: 8
+duration: 1000.0
+jitter_levels: [0.0, 0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35]
+jitter_models: ["non_accumulating", "accumulating"]
+n_realizations: 100
+cadence_type: "ztf"
+seasonal_gaps: true
+dropout_fraction: 0.30
+photometric_noise: 0.08
+seed: 100

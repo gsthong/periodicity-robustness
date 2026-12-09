@@ -15,7 +15,12 @@ ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
 from simulate import ztf_like_cadence, make_flare_times, simulate_lightcurve
-from detect import lomb_scargle_detect, find_flare_peaks, peak_based_period, o_minus_c
+from detect import (
+    lomb_scargle_detect, find_flare_peaks, peak_based_period, o_minus_c,
+    window_function_periodogram, predict_aliases
+)
+from rebound_orbit import simulate_rebound_precession, compute_orbit_parameters
+from gp_period import fit_gp_period, gp_period_scan
 from spectra import fake_spectrum, fake_spectrum_binary, velocity_time_series
 
 # ---------------------------------------------------------------------------
@@ -163,13 +168,17 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-tab_lc, tab_det, tab_spec, tab_mc, tab_real, tab_rq3 = st.tabs([
+tab_lc, tab_det, tab_alias, tab_1pn, tab_gp, tab_spec, tab_mc, tab_real, tab_rq3, tab_hero_3d = st.tabs([
     "1. Light Curve",
     "2. Period Detection",
-    "3. Spectral Model",
-    "4. Monte Carlo (RQ1)",
-    "5. Real Observational Data",
-    "6. Pipeline Bias (RQ3)",
+    "3. Window & Aliasing",
+    "4. 1PN Relativistic Orbit",
+    "5. Gaussian Process (AI)",
+    "6. Spectral Model",
+    "7. Monte Carlo (RQ1)",
+    "8. Real Data (ASASSN-14ko)",
+    "9. Pipeline Bias (RQ3)",
+    "10. Hero 3D Failure Map & Phase Space",
 ])
 
 # ============================================================
@@ -330,7 +339,247 @@ with tab_det:
             st.info("Fewer than 3 peaks detected. Lower the prominence threshold or increase flare count.")
 
 # ============================================================
-# Tab 3 -- Spectral Model
+# Tab 3 -- Window Function & Aliasing
+# ============================================================
+with tab_alias:
+    st.markdown("## Window Function & Aliasing Analysis (Convolution Theorem)")
+    st.markdown(
+        '<div class="annotation">'
+        'When observing transients with ground-based optical surveys (like ZTF or Rubin LSST), '
+        'the true celestial power spectrum P_true(f) is convolved with the spectral window function: '
+        '<b>P_obs(f) = P_true(f) * |W(f)|²</b>. '
+        'Because telescopes cannot observe during daytime or when the target is behind the Sun, '
+        '|W(f)|² exhibits strong peaks at f_yr = 1 / 365.25 d⁻¹ (~0.002738 d⁻¹), generating prominent '
+        'false alias periods at f_alias = |f0 ± m * f_yr| that severely fool standard Lomb-Scargle periodograms.'
+        '</div>',
+        unsafe_allow_html=True,
+    )
+
+    alias_data = predict_aliases(t_obs, true_period=T0, f_min=1e-4, f_max=0.035, n_freqs=3500)
+    freqs_w = alias_data["freqs"]
+    p_win = alias_data["window_power"]
+    f0 = alias_data["f_true"]
+    f_yr = alias_data["f_yr"]
+
+    col_w1, col_w2, col_w3 = st.columns(3)
+    col_w1.metric("True frequency f₀", f"{f0:.5f} d⁻¹", f"T₀ = {T0:.1f} d")
+    col_w2.metric("Solar alias 1 (f₀ - f_yr)", f"{abs(f0 - f_yr):.5f} d⁻¹", f"P = {1/abs(f0 - f_yr):.1f} d (+{abs(1/abs(f0-f_yr)-T0)/T0*100:.1f}%)")
+    col_w3.metric("Solar alias 2 (f₀ + f_yr)", f"{f0 + f_yr:.5f} d⁻¹", f"P = {1/(f0 + f_yr):.1f} d (-{abs(1/(f0+f_yr)-T0)/T0*100:.1f}%)")
+
+    c1, c2 = st.columns(2)
+    with c1:
+        st.markdown("### Window function power spectrum |W(f)|²")
+        fig_w = go.Figure()
+        fig_w.add_trace(go.Scatter(
+            x=freqs_w, y=p_win, mode="lines",
+            line=dict(color="#37474F", width=1.5), name="|W(f)|²"
+        ))
+        fig_w.add_vline(x=f_yr, line_dash="dash", line_color="#D32F2F", line_width=1.5,
+                        annotation_text=f"1 yr ({f_yr:.4f} d⁻¹)", annotation_font_size=9)
+        fig_w.add_vline(x=2*f_yr, line_dash="dot", line_color="#FF8F00", line_width=1.2,
+                        annotation_text=f"2 yr ({2*f_yr:.4f} d⁻¹)", annotation_font_size=9)
+        fig_w.update_layout(
+            **PLOT_THEME, height=330,
+            xaxis_title="Frequency f (1/day)", yaxis_title="Window power |W(f)|²",
+            xaxis_range=[0, 0.02],
+            title="Sampling Window Power Spectrum (ZTF Cadence)",
+        )
+        st.plotly_chart(fig_w, width="stretch")
+
+    with c2:
+        st.markdown("### Observed Lomb-Scargle vs. Predicted Aliases")
+        fig_al = go.Figure()
+        fig_al.add_trace(go.Scatter(
+            x=ls_res["freq"], y=ls_res["power"], mode="lines",
+            line=dict(color="#1565C0", width=1.2), name="Observed LS power"
+        ))
+        fig_al.add_vline(x=f0, line_color="#2E7D32", line_width=2.0,
+                         annotation_text=f"True f₀={f0:.4f}", annotation_font_size=9)
+        fig_al.add_vline(x=abs(f0 - f_yr), line_dash="dash", line_color="#D32F2F", line_width=1.4,
+                         annotation_text="Alias: f₀ - f_yr", annotation_font_size=9)
+        fig_al.add_vline(x=f0 + f_yr, line_dash="dot", line_color="#E65100", line_width=1.4,
+                         annotation_text="Alias: f₀ + f_yr", annotation_font_size=9)
+        fig_al.update_layout(
+            **PLOT_THEME, height=330,
+            xaxis_title="Frequency f (1/day)", yaxis_title="Lomb-Scargle Power",
+            xaxis_range=[0, 0.02],
+            title=f"Lomb-Scargle Spectrum with Aliasing Flags (T₀={T0:.0f}d)",
+        )
+        st.plotly_chart(fig_al, width="stretch")
+
+    st.markdown("### Analytical Alias Predictions Table")
+    df_alias_tbl = pd.DataFrame(alias_data["aliases"])
+    df_alias_tbl["freq_alias"] = df_alias_tbl["freq_alias"].map("{:.5f} d⁻¹".format)
+    df_alias_tbl["period_alias"] = df_alias_tbl["period_alias"].map("{:.1f} days".format)
+    df_alias_tbl["error_fraction"] = (df_alias_tbl["error_fraction"] * 100).map("{:.1f}%".format)
+    df_alias_tbl.columns = ["Alias Formula", "Harmonic m", "Sign", "Alias Frequency", "Apparent Period", "Deviation from T₀"]
+    st.dataframe(df_alias_tbl[["Alias Formula", "Alias Frequency", "Apparent Period", "Deviation from T₀"]], use_container_width=True)
+
+# ============================================================
+# Tab 4 -- Relativistic 1PN Orbit (REBOUNDx)
+# ============================================================
+with tab_1pn:
+    st.markdown("## Relativistic 1PN Orbit & Stream Self-Intersection (REBOUNDx)")
+    st.markdown(
+        '<div class="annotation">'
+        'Trụ cột 1: Thay thế Gaussian jitter nhân tạo bằng <b>Cơ học tương đối tính thực tế</b>. '
+        'Ngôi sao chuyển động quanh hố đen khối lượng M_BH ~ 10⁶ - 10⁷ M☉ với cận điểm q ≈ r_t. '
+        'Lực tương đối tính Post-Newtonian 1PN gây ra tuế sai cận điểm: '
+        'Δω = 6πGM / (c² a (1 - e²)). '
+        'Dòng khí bóc ra tại cận điểm tự giao nhau tại r_si = (1 + e) r_p / (1 - e cos(Δω/2)), '
+        'sinh ra bùng sáng quang học tự nhiên có độ trễ hình học và chu kỳ co ngắn dP/dt < 0 do tiêu tán năng lượng quỹ đạo.'
+        '</div>',
+        unsafe_allow_html=True,
+    )
+
+    c_p1, c_p2, c_p3 = st.columns(3)
+    m_bh_exp = c_p1.selectbox("Black Hole Mass M_BH (M☉)", [1e6, 3e6, 5e6, 1e7], index=0, format_func=lambda x: f"{x:.1e} M☉")
+    beta_sim = c_p2.slider("Penetration factor β = r_t / r_p", 0.70, 1.20, 0.90, step=0.05)
+    e_loss = c_p3.slider("Orbital energy loss per flare ΔE/E (%)", 0.0, 1.0, 0.2, step=0.05) / 100.0
+
+    if st.button("Chạy mô phỏng tích phân REBOUND 1PN (IAS15)", key="btn_run_1pn"):
+        with st.spinner("Đang tích phân quỹ đạo tương đối tính bằng REBOUNDx IAS15..."):
+            sim_1pn = simulate_rebound_precession(
+                M_bh_msun=m_bh_exp,
+                P_days=float(T0),
+                n_orbits=8,
+                beta=beta_sim,
+                energy_loss_fraction=e_loss,
+            )
+            st.session_state["sim_1pn"] = sim_1pn
+
+    if "sim_1pn" in st.session_state:
+        sim_res = st.session_state["sim_1pn"]
+        p_info = sim_res["params"]
+
+        m1, m2, m3, m4 = st.columns(4)
+        m1.metric("Tidal Radius r_t", f"{p_info['r_t_au']:.3f} AU")
+        m2.metric("Pericenter r_p", f"{p_info['r_p_au']:.3f} AU", f"β = {beta_sim:.2f}")
+        m3.metric("1PN Precession Δω", f"{p_info['dphi_deg']:.2f}° / orbit")
+        m4.metric("Stream collision r_si", f"{p_info['r_si_au']:.2f} AU", f"{p_info['r_si_au']/p_info['r_t_au']:.1f} r_t")
+
+        col_g1, col_g2 = st.columns(2)
+        with col_g1:
+            st.markdown("### 2D Relativistic Rosette Orbit")
+            fig_orb = go.Figure()
+            fig_orb.add_trace(go.Scatter(
+                x=sim_res["x_history_au"], y=sim_res["y_history_au"],
+                mode="lines", line=dict(color="#1976D2", width=1.5), name="1PN Stellar Orbit"
+            ))
+            fig_orb.add_trace(go.Scatter(
+                x=[0], y=[0], mode="markers",
+                marker=dict(size=12, color="#000000"), name="SMBH"
+            ))
+            fig_orb.update_layout(
+                **PLOT_THEME, height=380,
+                xaxis_title="X (AU)", yaxis_title="Y (AU)",
+                title="Relativistic Rosette Precession around SMBH",
+            )
+            fig_orb.update_yaxes(scaleanchor="x", scaleratio=1)
+            st.plotly_chart(fig_orb, width="stretch")
+
+        with col_g2:
+            st.markdown("### Physical Flare Arrival Intervals & Decay (dP/dt)")
+            fl_times = sim_res["flare_times_days"]
+            diff_fl = np.diff(fl_times)
+            fig_dec = go.Figure()
+            fig_dec.add_trace(go.Scatter(
+                x=list(range(1, len(diff_fl) + 1)), y=diff_fl,
+                mode="lines+markers", line=dict(color="#C2185B", width=2.0),
+                marker=dict(size=7, color="#C2185B"), name="Inter-flare Interval P_n"
+            ))
+            fig_dec.update_layout(
+                **PLOT_THEME, height=380,
+                xaxis_title="Cycle Number (Epoch n)",
+                yaxis_title="Time between consecutive flares (days)",
+                title=f"Measured Secular Orbital Decay Pdot = {sim_res['pdot_measured']:.4f}",
+            )
+            st.plotly_chart(fig_dec, width="stretch")
+    else:
+        st.info("Nhấn nút 'Chạy mô phỏng tích phân REBOUND 1PN' ở trên để khởi động mô phỏng cơ học thiên thể.")
+
+# ============================================================
+# Tab 5 -- Gaussian Process Regression (celerite2)
+# ============================================================
+with tab_gp:
+    st.markdown("## Gaussian Process Regression with Quasi-Periodic Kernel (celerite2)")
+    st.markdown(
+        '<div class="annotation">'
+        'Trụ cột 3: AI & Data Science nâng cao. '
+        'Thay vì ép dữ liệu vào dạng sóng điều hòa Fourier hình sin cứng nhắc như Lomb-Scargle, '
+        '<b>Gaussian Process (celerite2 RotationTerm)</b> cho phép mô hình hóa trực tiếp sự trôi dạt chu kỳ, '
+        'bất đối xứng sườn dốc của bùng sáng, và thời gian suy giảm tương quan (damping time Q). '
+        'Cực đại hàm Marginal Likelihood ln p(y | P) giúp thu được chu kỳ chính xác mà không bị lừa bởi harmonics.'
+        '</div>',
+        unsafe_allow_html=True,
+    )
+
+    if st.button("Chạy celerite2 Gaussian Process Optimization", key="btn_run_gp"):
+        with st.spinner("Đang tối ưu hoá Marginal Log-Likelihood qua celerite2 L-BFGS-B..."):
+            gp_fit = fit_gp_period(t_obs, flux, flux_e, p_init=float(T0))
+            st.session_state["gp_fit"] = gp_fit
+
+    if "gp_fit" in st.session_state:
+        gpres = st.session_state["gp_fit"]
+        col_m1, col_m2, col_m3, col_m4 = st.columns(4)
+        p_gp_val = gpres["best_period"]
+        err_gp_val = abs(p_gp_val - T0) / T0 * 100
+        col_m1.metric("GP Recovered Period", f"{p_gp_val:.1f} d", f"Error {err_gp_val:.1f}%")
+        col_m2.metric("Lomb-Scargle Period", f"{ls_res['best_period']:.1f} d", f"Error {abs(ls_res['best_period']-T0)/T0*100:.1f}%")
+        col_m3.metric("GP Quality Factor Q", f"{gpres['best_q']:.1f}")
+        col_m4.metric("GP Log-Likelihood", f"{gpres['log_likelihood']:.1f}")
+
+        c_g1, c_g2 = st.columns(2)
+        with c_g1:
+            st.markdown("### GP Posterior Prediction & 1-Sigma Confidence Band")
+            fig_gpp = go.Figure()
+            fig_gpp.add_trace(go.Scatter(
+                x=t_obs, y=flux, mode="markers",
+                marker=dict(size=3.5, color="#1a1a2e", opacity=0.6), name="Observed Photometry"
+            ))
+            fig_gpp.add_trace(go.Scatter(
+                x=gpres["t_pred"], y=gpres["mu_pred"], mode="lines",
+                line=dict(color="#1565C0", width=2.0), name="GP Mean Model"
+            ))
+            fig_gpp.add_trace(go.Scatter(
+                x=np.concatenate([gpres["t_pred"], gpres["t_pred"][::-1]]),
+                y=np.concatenate([gpres["mu_pred"] + gpres["std_pred"], (gpres["mu_pred"] - gpres["std_pred"])[::-1]]),
+                fill="toself", fillcolor="rgba(33, 150, 243, 0.2)",
+                line=dict(color="rgba(255,255,255,0)"), hoverinfo="skip", name="1-Sigma Band"
+            ))
+            fig_gpp.update_layout(
+                **PLOT_THEME, height=340,
+                xaxis_title="Time (days)", yaxis_title="Flux",
+                title=f"Quasi-Periodic GP Model (P = {p_gp_val:.1f} d)",
+            )
+            st.plotly_chart(fig_gpp, width="stretch")
+
+        with c_g2:
+            st.markdown("### Marginal Likelihood vs. Lomb-Scargle Power")
+            p_scan_arr = np.linspace(T0 * 0.4, T0 * 2.2, 50)
+            _, lls_arr = gp_period_scan(t_obs, flux, flux_e, periods=p_scan_arr)
+            dll_arr = lls_arr - np.nanmax(lls_arr)
+
+            fig_cmp = go.Figure()
+            fig_cmp.add_trace(go.Scatter(
+                x=p_scan_arr, y=dll_arr, mode="lines+markers",
+                line=dict(color="#2E7D32", width=2.0), marker=dict(size=5), name="GP Δln L"
+            ))
+            fig_cmp.add_vline(x=T0, line_dash="dash", line_color="#D32F2F", line_width=1.5,
+                              annotation_text=f"True T₀ = {T0:.0f}d")
+            fig_cmp.add_vline(x=p_gp_val, line_dash="dot", line_color="#1565C0", line_width=1.5,
+                              annotation_text=f"GP Best = {p_gp_val:.1f}d")
+            fig_cmp.update_layout(
+                **PLOT_THEME, height=340,
+                xaxis_title="Trial Period (days)", yaxis_title="Relative Log-Likelihood Δln L",
+                title="GP Marginal Likelihood Period Scan",
+            )
+            st.plotly_chart(fig_cmp, width="stretch")
+    else:
+        st.info("Nhấn nút 'Chạy celerite2 Gaussian Process Optimization' để khớp mô hình quasi-periodic.")
+
+# ============================================================
+# Tab 6 -- Spectral Model
 # ============================================================
 with tab_spec:
     st.markdown("## Spectral model: recoiling BH vs binary SMBH")
@@ -434,7 +683,7 @@ with tab_spec:
     )
 
 # ============================================================
-# Tab 4 -- Monte Carlo Results
+# Tab 7 -- Monte Carlo Results
 # ============================================================
 with tab_mc:
     st.markdown("## Monte Carlo detection experiment (RQ1)")
@@ -636,7 +885,7 @@ with tab_mc:
         )
 
 # ============================================================
-# Tab 5 -- Real Observational Data
+# Tab 8 -- Real Observational Data
 # ============================================================
 with tab_real:
     st.markdown("## Real Observational Datasets & Gold Standards")
@@ -885,7 +1134,7 @@ with tab_real:
 
 
 # ============================================================
-# Tab 6 -- Pipeline Completeness & Bias (RQ3)
+# Tab 9 -- Pipeline Completeness & Bias (RQ3)
 # ============================================================
 with tab_rq3:
     st.markdown("## Survey Pipeline Selection Effects & Misclassifications (RQ3)")
@@ -977,7 +1226,108 @@ with tab_rq3:
                 unsafe_allow_html=True,
             )
 
+# ============================================================
+# Tab 10 -- Hero 3D Failure Map & Phase Space
+# ============================================================
+with tab_hero_3d:
+    import streamlit.components.v1 as components
 
+    st.markdown("## Hero 3D Failure Map & Phase-Time-Flux Diagnostics")
+    st.markdown(
+        '<div class="annotation">'
+        '<b>Physical Ground Truth:</b> Periodicity detectors fail not due to mathematical noise, '
+        'but because timing irregularities disrupt Fourier phase coherence and ground-based cadences '
+        'inject strong 1-year window aliasing. This tab presents the interactive 3D parameter spaces '
+        'governing periodicity detection breakdown.'
+        '</div>',
+        unsafe_allow_html=True,
+    )
+
+    t10_view = st.radio(
+        "Select Signature 3D Visualization",
+        [
+            "1. 3D Failure Map Surface (sigma/P0 x SNR x N_bursts)",
+            "2. 3D Phase-Time-Flux Trajectory Engine (t/P0, Phase, Flux)",
+            "3. Causal Observation Ablation (Same Physics, 3 Cadences)",
+            "4. Period Drift (dP/dt) Failure Boundary",
+        ],
+        horizontal=True,
+    )
+
+    if "1. 3D Failure Map Surface" in t10_view:
+        st.markdown("### Interactive 3D Periodicity Reliability Surface")
+        st.markdown(
+            '<div class="result-box">'
+            '<b>Interactive Hero Plot:</b> Rotate, zoom, and inspect the complete parameter envelope: '
+            r'$( \sigma/P_0,\ \mathrm{SNR},\ N_{\rm bursts} ) \rightarrow R_{\rm reliable}$. '
+            'Use the in-plot dropdown menu to switch between burst counts (N=5, 8, 12) and detection methods (Lomb-Scargle vs Peak-to-Peak).'
+            '</div>',
+            unsafe_allow_html=True,
+        )
+
+        html_hero = ROOT / "figures" / "hero_reliability_surface_3d.html"
+        if html_hero.exists():
+            with open(html_hero, "r", encoding="utf-8") as f:
+                html_content = f.read()
+            components.html(html_content, height=720, scrolling=False)
+        else:
+            fig8_png = ROOT / "figures" / "fig8_failure_map_3d.png"
+            if fig8_png.exists():
+                st.image(str(fig8_png), caption="Figure 8: 3D Periodicity Recovery Failure Landscape", use_container_width=True)
+
+    elif "2. 3D Phase-Time-Flux" in t10_view:
+        st.markdown("### 3D Event-Time Geometry: Phase Coherence Destruction")
+        st.markdown(
+            '<div class="result-box">'
+            '<b>Physics Engine:</b> Transforms time series into 3D phase-time-flux space: '
+            r'$x = t/P_0$, $y = \phi(t) = (t/P_0)\ \mathrm{mod}\ 1$, $z = \mathrm{flux}$. '
+            'In ideal clockwork orbits, burst peaks align in a razor-sharp vertical line ($R = 1.0$). '
+            'Under accumulating random-walk jitter, phase wraps chaotically across $[0, 1)$ ($R \rightarrow 0$), '
+            'completely destroying Fourier power.'
+            '</div>',
+            unsafe_allow_html=True,
+        )
+
+        html_phase = ROOT / "figures" / "hero_phase_coherence_3d.html"
+        if html_phase.exists():
+            with open(html_phase, "r", encoding="utf-8") as f:
+                phase_html = f.read()
+            components.html(phase_html, height=720, scrolling=False)
+        else:
+            fig10_png = ROOT / "figures" / "fig10_3d_phase_coherence.png"
+            if fig10_png.exists():
+                st.image(str(fig10_png), caption="Figure 10: 3D Phase-Time-Flux Geometry", use_container_width=True)
+
+    elif "3. Causal Observation Ablation" in t10_view:
+        st.markdown("### Causal Cadence Ablation: Same Source, 3 Observations")
+        st.markdown(
+            '<div class="result-box">'
+            '<b>Scientific Controlled Experiment:</b> Locks an <i>identical</i> underlying physical transient sequence '
+            r'$\{t_n\}_{\rm true}$ and evaluates it under: (1) Perfect uniform cadence, (2) Realistic ZTF cadence without seasonal gaps, '
+            'and (3) Realistic ZTF cadence with seasonal solar gaps. Proves conclusively that seasonal window functions alone '
+            'induce false 1-year alias period claims.'
+            '</div>',
+            unsafe_allow_html=True,
+        )
+
+        fig9_png = ROOT / "figures" / "fig9_causal_cadence_comparison.png"
+        if fig9_png.exists():
+            st.image(str(fig9_png), caption="Figure 9: Causal Cadence Ablation", use_container_width=True)
+
+    elif "4. Period Drift" in t10_view:
+        st.markdown("### Secular Period Evolution (dP/dt) vs Timing Jitter Phase Diagram")
+        st.markdown(
+            '<div class="result-box">'
+            r'<b>Orbital Dynamics:</b> In shrinking orbits (such as ASASSN-14ko with $\dot{P} = -0.00312$), '
+            'orbital decay and stochastic jitter jointly compress the detectable parameter envelope. '
+            'The contour diagram reveals the critical 50% recovery boundary.'
+            '</div>',
+            unsafe_allow_html=True,
+        )
+
+        fig11_png = ROOT / "figures" / "fig11_period_drift_phase_diagram.png"
+        if fig11_png.exists():
+            st.image(str(fig11_png), caption="Figure 11: Period Drift Phase Diagram", use_container_width=True)
 
 # ---------------------------------------------------------------------------
 # Footer

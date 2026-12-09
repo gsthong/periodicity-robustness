@@ -1,0 +1,31 @@
+Name,ZTF,Disc,ONames,r_Class,f_Class,Spec,zspec,File,LC,Simbad,_RA,_DE
+AT2018zr,ZTF18aabtxvd,PS18kh,,2018ATel11444....1T,,TDE-H,0.075,NedStark_all_lc.mrt,LC,Simbad,119.22724,34.26211
+AT2018bsi,ZTF18aahqkbt,ZTF18aahqkbt,,2018ATel12035....1G,,TDE-H+He,0.051,JonSnow_all_lc.mrt,LC,Simbad,123.86092,45.59221
+AT2018hco,ZTF18abxftqm,ATLAS18way,,2018ATel12263....1V,,TDE-H,0.088,SansaStark_all_lc.mrt,LC,Simbad,16.89015,23.47619
+AT2018iih,ZTF18acaqdaa,ATLAS18yzs,Gaia18dpo,2021ApJ...908....4V,,TDE-He,0.212,JorahMormont_all_lc.mrt,LC,Simbad,262.01637,30.69206
+AT2018hyz,ZTF18acpdvos,ASASSN-18zj,ATLAS18bafs,2018ATel12198....1D,,TDE-H+He,0.046,GendryBaratheon_all_lc.mrt,LC,Simbad,151.71198,1.69277
+AT2018lni,ZTF18actaqdw,ZTF18actaqdw,,2021ApJ...908....4V,,TDE-H+He,0.138,AryaStark_all_lc.mrt,LC,Simbad,62.40688,73.89491
+AT2018lna,ZTF19aabbnzo,ZTF19aabbnzo,,2019ATel12509....1V,,TDE-H+He,0.091,CerseiLannister_all_lc.mrt,LC,Simbad,105.8277,23.02908
+AT2018jbv,ZTF18acnbpmd,ZTF18acnbpmd,"ATLAS19acl, PS19aoz",This paper,,TDE-featureless,0.34,SamwellTarly_all_lc.mrt,LC,Simbad,197.68983,8.56786
+AT2019cho,ZTF19aakiwze,ZTF19aakiwze,,2021ApJ...908....4V,,TDE-H+He,0.193,PetyrBalish_all_lc.mrt,LC,Simbad,193.78837,49.51942
+AT2019bhf,ZTF19aakswrb,ZTF19aakswrb,,2021ApJ...908....4V,,TDE-H+He,0.121,Varys_all_lc.mrt,LC,Simbad,227.31656,16.23959
+AT2019azh,ZTF17aaazdba,ASASSN-19dj,Gaia19bvo,2019ATel12568....1V,*,TDE-H+He,0.022,JaimeLannister_all_lc.mrt,LC,Simbad,123.32057,22.64828
+AT2019dsg,ZTF19aapreis,ZTF19aapreis,ATLAS19kl,2019ATel12752....1N,,TDE-H+He,0.051,BranStark_all_lc.mrt,LC,Simbad,314.26237,14.20441
+AT2019ehz,ZTF19aarioci,Gaia19bpt,,2019ATel12789....1G,,TDE-H,0.074,Brienne_all_lc.mrt,LC,Simbad,212.4245,55.49114
+AT2019mha,ZTF19abhejal,ATLAS19qqu,,2021ApJ...908....4V,,TDE-H+He,0.148,Bronn_all_lc.mrt,LC,Simbad,244.11583,56.4323
+AT2019meg,ZTF19abhhjcc,ZTF19abhhjcc,Gaia19dhd,2019TNSAN..88....1V,,TDE-H,0.152,MargaeryTyrell_all_lc.mrt,LC,Simbad,281.31742,44.43867
+AT2019lwu,ZTF19abidbya,ZTF19abidbya,"ATLAS19rnz, PS19ega",2021ApJ...908....4V,,TDE-H,0.117,RobbStark_all_lc.mrt,LC,Simbad,347.80127,-1.00297
+AT2019qiz,ZTF19abzrhgq,ZTF19abzrhgq,"ATLAS19vfr, Gaia19eks, PS19gdd",2019ATel13131....1S,,TDE-H+He,0.015,Melisandre_all_lc.mrt,LC,Simbad,71.65783,-10.22637
+AT2019teq,ZTF19accmaxo,ZTF19accmaxo,,2020TNSCR2829....1H,,TDE-H+He,0.087,Missandei_all_lc.mrt,LC,Simbad,284.77292,47.51833
+AT2020pj,ZTF20aabqihu,ZTF20aabqihu,ATLAS20cab,2020TNSCR2829....1H,,TDE-H+He,0.068,Gilly_all_lc.mrt,LC,Simbad,232.89567,33.09485
+AT2019vcb,ZTF19acspeuw,ZTF19acspeuw,"Gaia19feb, ATLAS19bcyz",2020TNSCR2126....1D,,TDE-H+He,0.088,Tormund_all_lc.mrt,LC,Simbad,189.73492,33.16592
+AT2020ddv,ZTF20aamqmfk,ATLAS20gee,,2020ATel13655....1G,,TDE-He,0.16,Shae_all_lc.mrt,LC,Simbad,149.63902,46.91118
+AT2020ocn,ZTF18aakelin,ZTF18aakelin,,2020ATel13859....1G,,TDE-He,0.07,Podrick_all_lc.mrt,LC,Simbad,208.47418,53.9971
+AT2020opy,ZTF20abjwvae,ZTF20abjwvae,PS20fxm,2020ATel13944....1G,,TDE-H+He,0.159,HighSparrow_all_lc.mrt,LC,Simbad,239.1072,23.37254
+AT2020mot,ZTF20abfcszi,ZTF20abfcszi,Gaia20ead,2020ATel13944....1G,,TDE-H+He,0.07,Pycelle_all_lc.mrt,LC,Simbad,7.8065,85.00886
+AT2020mbq,ZTF20abefeab,ZTF20abefeab,"ATLAS20pfz, PS20grv",This paper,,TDE-H,0.093,Yara_all_lc.mrt,LC,Simbad,235.06358,25.00133
+AT2020qhs,ZTF20abowque,ZTF20abowque,"ATLAS20upw, PS20krl",This paper,,TDE-featureless,0.345,Loras_all_lc.mrt,LC,Simbad,34.47479,-9.61411
+AT2020riz,ZTF20abrnwfc,ZTF20abrnwfc,PS20jop,This paper,,TDE-featureless,0.435,Talisa_all_lc.mrt,LC,Simbad,32.62812,9.07403
+AT2020wey,ZTF20acitpfz,ZTF20acitpfz,"ATLAS20belb, Gaia20fck",2020TNSCR3228....1A,,TDE-H+He,0.027,Roose_all_lc.mrt,LC,Simbad,136.35783,61.80256
+AT2020zso,ZTF20acqoiyt,ZTF20acqoiyt,ATLAS20bfok,2020TNSCR3486....1I,,TDE-H+He,0.057,Hodor_all_lc.mrt,LC,Simbad,335.57137,-7.26641
+AT2020ysg,ZTF20abnorit,ZTF20abnorit,"ATLAS20bjqp, PS21cru",This paper,,TDE-featureless,0.277,Osha_all_lc.mrt,LC,Simbad,171.35846,27.44061

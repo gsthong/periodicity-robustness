@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use this benchmark, software, or paper in your research, please cite it as below."
+title: "Statistical Significance Is Not Physical Period Recovery: A Periodicity Robustness Benchmark for Irregular Astrophysical Transients"
+version: 2.0.0
+date-released: 2026-12-09
+license: MIT
+repository-code: "https://github.com/gsthong/periodicity-robustness"
+url: "https://gsthong.github.io/periodicity-robustness/"
+authors:
+  - alias: gsthong
+    family-names: "Thong"
+    given-names: "Gia Sy"
+    email: "gsthong869@gmail.com"
+keywords:
+  - tidal disruption events
+  - quasi-periodic eruptions
+  - Lomb-Scargle periodogram
+  - time-domain astronomy
+  - aliasing
+  - Gaussian processes

@@ -1,0 +1,50 @@
+name: Deploy 3D Observatory & Research Blog to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Build Vite + Three.js Observatory
+        working-directory: web
+        run: |
+          if [ ! -f package.json ]; then
+            echo "web/ not initialized yet."
+            exit 0
+          fi
+          npm install
+          npm run build
+      - name: Upload Pages artifact
+        if: hashFiles('web/dist/index.html') != ''
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/dist
+
+  deploy:
+    needs: build
+    if: hashFiles('web/dist/index.html') != ''
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

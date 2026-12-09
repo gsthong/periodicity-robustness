@@ -3,6 +3,9 @@ __pycache__/
 *.py[cod]
 *.pyo
 *.pyd
+*.egg-info/
+build/
+dist/
 .Python
 
 # Virtualenv
@@ -14,30 +17,38 @@ env/
 .ipynb_checkpoints/
 *.ipynb
 
-# Data lớn (không commit)
+# Large binary artifacts & raw FITS
 data/raw/*.fits
-data/raw/*.csv
-!data/raw/targets_master_catalog.csv
-!data/raw/qpe_jitter_priors.csv
-!data/raw/.gitkeep
 data/raw/*.parquet
 data/raw/*.hdf5
 data/raw/*.h5
-
-# Kết quả tạm
+data/processed/*.joblib
 data/processed/*.png
 data/processed/*.csv
 !data/processed/.gitkeep
 
+# LaTeX intermediate build files
+paper/*.aux
+paper/*.log
+paper/*.bbl
+paper/*.blg
+paper/*.out
+paper/*.toc
+paper/*.fls
+paper/*.fdb_latexmk
+paper/*.synctex.gz
+
+# Web frontend build & dependencies
+web/node_modules/
+web/dist/
+
 # Streamlit
 .streamlit/
 
-# IDE
+# IDE & OS
 .idea/
 .vscode/
 *.swp
 *.swo
-
-# OS
 .DS_Store
 Thumbs.db

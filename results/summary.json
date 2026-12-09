@@ -1,0 +1,17 @@
+{
+  "config_file": "baseline.yaml",
+  "true_period": 100.0,
+  "n_observations": 190,
+  "lomb_scargle": {
+    "recovered_period": 100.61685348672826,
+    "period_error_pct": 0.6168534867282602,
+    "fap": 4.655940924449816e-20,
+    "d_sig": true,
+    "d_correct": true,
+    "d_reliable": true
+  },
+  "peak_method": {
+    "n_peaks_found": 10,
+    "recovered_period": 98.94156861714944
+  }
+}

@@ -1,0 +1,17 @@
+# configs/baseline.yaml
+P0: 100.0
+n_flares: 8
+duration: 1000.0
+jitter_sigma: 0.0
+jitter_model: "none"
+period_drift: 0.0
+missing_event_rate: 0.0
+t_rise: 3.0
+t_decay: 15.0
+peak_amplitude: 1.0
+photometric_noise: 0.08
+cadence_type: "ztf"
+cadence_step: 3.0
+seasonal_gaps: true
+dropout_fraction: 0.30
+seed: 42

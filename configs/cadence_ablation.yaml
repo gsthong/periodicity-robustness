@@ -1,0 +1,35 @@
+# configs/cadence_ablation.yaml
+P0: 100.0
+n_flares: 8
+duration: 1000.0
+jitter_sigma: 15.0
+jitter_model: "accumulating"
+n_realizations: 100
+photometric_noise: 0.08
+tiers:
+  - name: "Exp A: Ideal Uniform (No Noise)"
+    cadence: "uniform"
+    noise: 0.0
+    seasonal_gaps: false
+    dropout: 0.0
+  - name: "Exp B: Ideal Uniform + Jitter"
+    cadence: "uniform"
+    noise: 0.08
+    seasonal_gaps: false
+    dropout: 0.0
+  - name: "Exp C: Realistic Cadence + Dropout"
+    cadence: "ztf"
+    noise: 0.08
+    seasonal_gaps: false
+    dropout: 0.30
+  - name: "Exp D: Realistic Cadence + Seasonal Gaps"
+    cadence: "ztf"
+    noise: 0.08
+    seasonal_gaps: true
+    dropout: 0.0
+  - name: "Exp E: Full Realistic (Jitter + Gaps + Noise)"
+    cadence: "ztf"
+    noise: 0.08
+    seasonal_gaps: true
+    dropout: 0.30
+seed: 200
