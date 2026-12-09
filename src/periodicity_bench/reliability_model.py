@@ -42,7 +42,7 @@ FEATURE_COLUMNS: List[str] = [
     "second_peak_ratio",
     "harmonic_ratio",
     "window_power_at_peak",
-    "n_peaks",
+    "peaks_per_cycle",
     "phase_dispersion",
     "flux_skewness",
     "duty_cycle",

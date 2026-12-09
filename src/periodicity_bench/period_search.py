@@ -143,8 +143,13 @@ def extract_period_features(
     _, win_pow = window_function(t, freqs=np.array([f_cand]))
     win_at_cand = float(win_pow[0])
 
-    pk_res = run_peak_interval(t, y, prominence=float(np.std(y) * 0.75))
-    n_peaks = float(pk_res["n_peaks"])
+    # Standardize flux for scale- and baseline-invariant time-domain & phase features
+    y_std_val = float(np.std(y))
+    y_norm = (y - float(np.median(y))) / (y_std_val if y_std_val > 1e-30 else 1.0)
+
+    pk_res = run_peak_interval(t, y_norm, prominence=0.75)
+    baseline_days = max(p_cand, float(t[-1] - t[0])) if len(t) > 1 else p_cand
+    peaks_per_cycle = float(pk_res["n_peaks"]) / max(1.0, baseline_days / p_cand)
     if pk_res["n_peaks"] >= 2:
         peak_rayleigh_r = float(phase_coherence_metric(pk_res["peak_times"], p_cand)["vector_strength"])
     else:
@@ -155,14 +160,13 @@ def extract_period_features(
     bins = np.linspace(0.0, 1.0, n_bins + 1)
     bin_vars = []
     for j in range(n_bins):
-        in_bin = y[(phase >= bins[j]) & (phase < bins[j + 1])]
+        in_bin = y_norm[(phase >= bins[j]) & (phase < bins[j + 1])]
         if len(in_bin) > 1:
-            bin_vars.append(np.var(in_bin))
-    phase_disp = float(np.mean(bin_vars) / (np.var(y) + 1e-8)) if bin_vars else 1.0
+            bin_vars.append(float(np.var(in_bin)))
+    phase_disp = float(np.mean(bin_vars) / (float(np.var(y_norm)) + 1e-8)) if bin_vars else 1.0
 
-    flux_skew = float(skew(y)) if len(y) > 2 and np.std(y) > 0 else 0.0
-    threshold = float(np.median(y) + 2.0 * np.std(y))
-    duty_cycle = float(np.mean(y > threshold))
+    flux_skew = float(skew(y_norm)) if len(y_norm) > 2 and np.std(y_norm) > 0 else 0.0
+    duty_cycle = float(np.mean(y_norm > 2.0))
 
     return {
         "candidate_period": p_cand,
@@ -172,7 +176,7 @@ def extract_period_features(
         "second_peak_ratio": second_peak_ratio,
         "harmonic_ratio": harmonic_ratio,
         "window_power_at_peak": win_at_cand,
-        "n_peaks": n_peaks,
+        "peaks_per_cycle": peaks_per_cycle,
         "phase_dispersion": phase_disp,
         "flux_skewness": flux_skew,
         "duty_cycle": duty_cycle,

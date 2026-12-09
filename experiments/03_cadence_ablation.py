@@ -1,97 +1,45 @@
 #!/usr/bin/env python3
 """
-experiments/03_cadence_ablation.py – Decoupling Timing Chaos from Survey Window Gaps
+experiments/03_cadence_ablation.py — Decoupling Timing Chaos from Survey Window Gaps
 =====================================================================================
-Ablation tiers:
-  - Exp A: Ideal Cadence + No Noise (Baseline benchmark)
-  - Exp B: Ideal Cadence + Timing Jitter (Tests pure physical chaos)
-  - Exp C: Realistic Cadence + Jitter + Dropouts (Tests irregular sampling)
-  - Exp D: Realistic Cadence + Seasonal Gaps (Tests solar window exclusion)
-  - Exp E: Full Realistic: Jitter + Gaps + Noise + Dropouts
 
-Answers the scientific question:
-  "Does periodicity recovery fail because of intrinsic astrophysical timing jitter,
-   or because of the telescope's seasonal observing window?"
-
-Outputs:
-  - figures/fig4_cadence_ablation.png
+Five-tier ablation (Exp A to Exp E, 120 runs/tier) with Wilson 95% CIs.
+Generates Figure 4.
 """
 
-import sys
+import json
 from pathlib import Path
-ROOT = Path(__file__).parent.parent
-sys.path.insert(0, str(ROOT / "src"))
-
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 from tqdm import tqdm
 
-from simulator import SimulationConfig, simulate_dataset
-from period_search import run_lomb_scargle, run_peak_interval
-from metrics import compute_detection_indicators, wilson_score_interval
+from periodicity_bench.simulator import SimulationConfig, simulate_dataset
+from periodicity_bench.period_search import run_lomb_scargle, run_peak_interval
+from periodicity_bench.metrics import compute_detection_indicators, wilson_score_interval
+from periodicity_bench.plotting import apply_pub_style, save_pub_figure, PALETTE
 
+ROOT = Path(__file__).resolve().parent.parent
 OUT_DATA = ROOT / "data" / "processed"
 OUT_FIGS = ROOT / "figures"
 OUT_DATA.mkdir(parents=True, exist_ok=True)
 OUT_FIGS.mkdir(parents=True, exist_ok=True)
 
-
 TIERS = [
-    {
-        "tier": "A",
-        "name": "Exp A: Ideal Uniform\n(No Noise, No Jitter)",
-        "jitter_sigma": 0.0,
-        "cadence_type": "uniform",
-        "seasonal_gaps": False,
-        "dropout": 0.0,
-        "noise": 0.001,
-    },
-    {
-        "tier": "B",
-        "name": "Exp B: Ideal Uniform\n+ Timing Jitter",
-        "jitter_sigma": 15.0,
-        "cadence_type": "uniform",
-        "seasonal_gaps": False,
-        "dropout": 0.0,
-        "noise": 0.001,
-    },
-    {
-        "tier": "C",
-        "name": "Exp C: Realistic Cadence\n+ Dropout",
-        "jitter_sigma": 15.0,
-        "cadence_type": "ztf",
-        "seasonal_gaps": False,
-        "dropout": 0.30,
-        "noise": 0.08,
-    },
-    {
-        "tier": "D",
-        "name": "Exp D: Realistic Cadence\n+ Seasonal Gaps",
-        "jitter_sigma": 0.0,  # Zero jitter to isolate gap effect!
-        "cadence_type": "ztf",
-        "seasonal_gaps": True,
-        "dropout": 0.0,
-        "noise": 0.08,
-    },
-    {
-        "tier": "E",
-        "name": "Exp E: Full Realistic\n(Jitter+Gaps+Noise)",
-        "jitter_sigma": 15.0,
-        "cadence_type": "ztf",
-        "seasonal_gaps": True,
-        "dropout": 0.30,
-        "noise": 0.08,
-    },
+    {"tier": "A", "name": "Exp A: Ideal Uniform\n(No Noise, No Jitter)", "jitter_sigma": 0.0, "cadence_type": "uniform", "seasonal_gaps": False, "dropout": 0.0, "noise": 0.001},
+    {"tier": "B", "name": "Exp B: Ideal Uniform\n+ Timing Jitter", "jitter_sigma": 15.0, "cadence_type": "uniform", "seasonal_gaps": False, "dropout": 0.0, "noise": 0.001},
+    {"tier": "C", "name": "Exp C: ZTF Cadence\n+ 30% Dropout", "jitter_sigma": 15.0, "cadence_type": "ztf", "seasonal_gaps": False, "dropout": 0.30, "noise": 0.08},
+    {"tier": "D", "name": "Exp D: ZTF Cadence\n+ Seasonal Gaps Only", "jitter_sigma": 0.0, "cadence_type": "ztf", "seasonal_gaps": True, "dropout": 0.0, "noise": 0.08},
+    {"tier": "E", "name": "Exp E: Full Realistic\n(Jitter+Gaps+Dropout)", "jitter_sigma": 15.0, "cadence_type": "ztf", "seasonal_gaps": True, "dropout": 0.30, "noise": 0.08},
 ]
 
 
-def run_cadence_ablation(n_runs: int = 100) -> pd.DataFrame:
+def run_cadence_ablation(n_runs: int = 120) -> dict:
+    apply_pub_style()
     print(f"\n[Exp 03] Running Cadence & Window Ablation Study ({n_runs} runs per tier)...")
     results = []
 
-    for t_info in TIERS:
-        t_label = t_info["name"]
+    for t_idx, t_info in enumerate(TIERS):
         for r in tqdm(range(n_runs), desc=f"Tier {t_info['tier']}"):
             cfg = SimulationConfig(
                 P0=100.0,
@@ -103,35 +51,26 @@ def run_cadence_ablation(n_runs: int = 100) -> pd.DataFrame:
                 seasonal_gaps=t_info["seasonal_gaps"],
                 dropout_fraction=t_info["dropout"],
                 photometric_noise=t_info["noise"],
-                seed=3000 + ord(t_info["tier"]) * 100 + r,
+                seed=300000 + t_idx * 1000 + r,
             )
             ds = simulate_dataset(cfg)
             t_obs, flux, flux_err = ds["t_obs"], ds["flux"], ds["flux_err"]
 
-            # LS
             ls_res = run_lomb_scargle(t_obs, flux, flux_err, p_min=30.0, p_max=300.0)
             ls_ind = compute_detection_indicators(
-                fap=ls_res["fap"],
-                p_hat=ls_res["best_period"],
-                p_true=cfg.P0,
-                fap_threshold=0.01,
-                epsilon=0.15,
+                fap=ls_res["fap"], p_hat=ls_res["best_period"], p_true=cfg.P0,
             )
 
-            # Peak Method
             pk_res = run_peak_interval(t_obs, flux, prominence=float(np.std(flux) * 0.75))
-            pk_p = pk_res["period_median"]
             pk_ind = compute_detection_indicators(
                 fap=0.0 if pk_res["n_peaks"] >= 3 else 1.0,
-                p_hat=pk_p,
+                p_hat=pk_res["period_median"],
                 p_true=cfg.P0,
-                fap_threshold=0.01,
-                epsilon=0.15,
             )
 
             results.append({
                 "tier": t_info["tier"],
-                "tier_name": t_label,
+                "tier_name": t_info["name"],
                 "run_id": r,
                 "ls_period": ls_res["best_period"],
                 "ls_fap": ls_res["fap"],
@@ -142,78 +81,78 @@ def run_cadence_ablation(n_runs: int = 100) -> pd.DataFrame:
             })
 
     df = pd.DataFrame(results)
-    out_csv = OUT_DATA / "cadence_ablation_results.csv"
-    df.to_csv(out_csv, index=False)
+    df.to_csv(OUT_DATA / "cadence_ablation_results.csv", index=False)
 
-    plot_cadence_ablation(df)
-    return df
-
-
-def plot_cadence_ablation(df: pd.DataFrame) -> None:
-    tier_order = ["A", "B", "C", "D", "E"]
-    rows = []
-
-    for t_id in tier_order:
+    summary_rows = []
+    tiers_dict = {}
+    for t_info in TIERS:
+        t_id = t_info["tier"]
         grp = df[df["tier"] == t_id]
         n = len(grp)
-        t_name = grp["tier_name"].iloc[0]
+        r_sig, s_lo, s_hi = wilson_score_interval(int(grp["ls_d_sig"].sum()), n)
+        r_ls, l_lo, l_hi = wilson_score_interval(int(grp["ls_d_reliable"].sum()), n)
+        r_pk, p_lo, p_hi = wilson_score_interval(int(grp["peak_d_reliable"].sum()), n)
 
-        k_ls_sig = grp["ls_d_sig"].sum()
-        k_ls_rel = grp["ls_d_reliable"].sum()
-        k_pk_rel = grp["peak_d_reliable"].sum()
-
-        r_sig, s_lo, s_hi = wilson_score_interval(k_ls_sig, n)
-        r_ls, l_lo, l_hi = wilson_score_interval(k_ls_rel, n)
-        r_pk, p_lo, p_hi = wilson_score_interval(k_pk_rel, n)
-
-        rows.append({
-            "tier": t_id,
-            "tier_name": t_name,
-            "r_sig": r_sig,
-            "r_ls_reliable": r_ls,
-            "ls_rel_lo": l_lo,
-            "ls_rel_hi": l_hi,
-            "r_pk_reliable": r_pk,
-            "pk_rel_lo": p_lo,
-            "pk_rel_hi": p_hi,
+        summary_rows.append({
+            "tier": t_id, "tier_name": t_info["name"],
+            "r_sig": r_sig, "sig_lo": s_lo, "sig_hi": s_hi,
+            "r_ls_reliable": r_ls, "ls_lo": l_lo, "ls_hi": l_hi,
+            "r_pk_reliable": r_pk, "pk_lo": p_lo, "pk_hi": p_hi,
         })
+        tiers_dict[t_id] = {
+            "label": t_info["name"].replace("\n", " "),
+            "n_runs": n,
+            "r_sig_pct": round(r_sig * 100.0, 2),
+            "r_ls_reliable_pct": round(r_ls * 100.0, 2),
+            "ls_ci95_pct": [round(l_lo * 100.0, 2), round(l_hi * 100.0, 2)],
+            "r_peak_reliable_pct": round(r_pk * 100.0, 2),
+            "peak_ci95_pct": [round(p_lo * 100.0, 2), round(p_hi * 100.0, 2)],
+        }
 
-    summary = pd.DataFrame(rows)
+    summary_df = pd.DataFrame(summary_rows)
+    _plot_cadence_ablation(summary_df)
+    return {"n_runs_per_tier": n_runs, "tiers": tiers_dict}
 
-    fig, ax = plt.subplots(figsize=(9.5, 5.0), dpi=200)
+
+def _plot_cadence_ablation(summary: pd.DataFrame) -> None:
+    fig, ax = plt.subplots(figsize=(10.2, 5.2))
     x = np.arange(len(summary))
-    width = 0.28
+    width = 0.26
 
-    rects1 = ax.bar(x - width, summary["r_sig"] * 100, width,
-                    label=r"LS Significance $R_{\rm sig}$ (FAP < 0.01)", color="#D32F2F", alpha=0.85)
-    rects2 = ax.bar(x, summary["r_ls_reliable"] * 100, width,
-                    label=r"LS Reliable Recovery $R_{\rm reliable}$", color="#1976D2", alpha=0.85)
-    rects3 = ax.bar(x + width, summary["r_pk_reliable"] * 100, width,
-                    label=r"Peak Method Reliable Recovery", color="#E65100", alpha=0.85)
-
-    # Annotate values
-    for rects in [rects1, rects2, rects3]:
-        for rect in rects:
+    specs = [
+        ("r_sig", "sig_lo", "sig_hi", -width, PALETTE["red"], r"LS Significance $R_{\rm sig}$ (FAP < 0.01)"),
+        ("r_ls_reliable", "ls_lo", "ls_hi", 0.0, PALETTE["blue"], r"LS Reliable Recovery $R_{\rm reliable}$"),
+        ("r_pk_reliable", "pk_lo", "pk_hi", width, PALETTE["orange"], "Peak Spacing Reliable Recovery"),
+    ]
+    for col, lo_c, hi_c, offset, color, label in specs:
+        vals = summary[col].values * 100.0
+        yerr_lo = np.maximum(0.0, vals - summary[lo_c].values * 100.0)
+        yerr_hi = np.maximum(0.0, summary[hi_c].values * 100.0 - vals)
+        rects = ax.bar(
+            x + offset, vals, width, yerr=[yerr_lo, yerr_hi],
+            capsize=3.5, error_kw={"lw": 1.1, "ecolor": "#263238"},
+            label=label, color=color, alpha=0.88,
+        )
+        for rect, yh in zip(rects, yerr_hi):
             h = rect.get_height()
-            ax.annotate(f"{h:.1f}%",
-                        xy=(rect.get_x() + rect.get_width() / 2, h),
-                        xytext=(0, 3), textcoords="offset points",
-                        ha="center", va="bottom", fontsize=8.0, fontweight="bold")
+            ax.annotate(
+                f"{h:.1f}%",
+                xy=(rect.get_x() + rect.get_width() / 2.0, h + yh),
+                xytext=(0, 3), textcoords="offset points",
+                ha="center", va="bottom", fontsize=7.8, fontweight="bold",
+            )
 
     ax.set_xticks(x)
-    ax.set_xticklabels(summary["tier_name"], fontsize=9.0, fontweight="bold")
-    ax.set_ylabel("Rate (%)", fontsize=11, fontweight="bold")
-    ax.set_title("Figure 4: Cadence & Window Ablation Study\n(Decoupling Timing Jitter from Seasonal Survey Window Gaps)", fontsize=11)
-    ax.set_ylim(0, 115)
-    ax.grid(True, axis="y", alpha=0.3)
-    ax.legend(fontsize=9, loc="upper right", framealpha=0.95)
+    ax.set_xticklabels(summary["tier_name"], fontsize=8.8, fontweight="bold")
+    ax.set_ylabel("Rate (%)")
+    ax.set_title("Figure 4: Five-Tier Cadence & Window Ablation Study\n(Decoupling Intrinsic Timing Jitter from Seasonal Solar Gaps; Wilson 95% CIs)")
+    ax.set_ylim(0, 118)
+    ax.legend(fontsize=8.8, loc="upper right")
 
-    plt.tight_layout()
-    fig4_path = OUT_FIGS / "fig4_cadence_ablation.png"
-    plt.savefig(fig4_path)
-    print(f"  + Saved Figure 4: {fig4_path}")
-    plt.close()
+    save_pub_figure(fig, OUT_FIGS / "fig4_cadence_ablation.png")
+    print(f"  + Saved Figure 4: {OUT_FIGS / 'fig4_cadence_ablation.png'}")
 
 
 if __name__ == "__main__":
-    run_cadence_ablation(n_runs=100)
+    res = run_cadence_ablation(n_runs=120)
+    print(json.dumps(res, indent=2))

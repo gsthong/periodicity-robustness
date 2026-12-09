@@ -1,80 +1,63 @@
 #!/usr/bin/env python3
 """
-experiments/10_period_drift_ablation.py – Period Drift & Secular Timing Evolution
-================================================================================
-Scientific Context:
-  Astrophysical repeaters are rarely stationary oscillators. In repeating partial
-  TDEs (like ASASSN-14ko, dP/dt = -0.00312) or extreme mass-ratio inspirals (EMRIs),
-  the orbital period evolves secularly over time:
-    P(t) = P0 + (dP/dt) * t
-    t_n = t0 + n*P0 + 0.5 * (dP/dt) * P0 * n^2 + epsilon_n
+experiments/10_period_drift_ablation.py — Period Drift & Secular Timing Evolution
+=================================================================================
 
-Key Scientific Questions:
-  1. What effective period does standard Lomb-Scargle recover when P evolves?
-  2. How do period drift (dP/dt) and stochastic timing jitter (sigma / P0)
-     interact to destroy period recovery?
-  3. Where is the critical failure boundary in the (sigma/P0, dP/dt) parameter space?
-
-Outputs:
-  - data/processed/period_drift_grid_results.csv
-  - figures/fig11_period_drift_phase_diagram.png
+Maps the joint failure envelope in ``(sigma/P0, dP/dt)`` parameter space with
+collision-free SeedSequence RNGs (35 trials/cell, 3,465 simulations).
+Generates Figure 11 and exports ``web/public/data/period_drift_grid.json``.
 """
 
-import sys
+import json
 from pathlib import Path
-ROOT = Path(__file__).parent.parent
-sys.path.insert(0, str(ROOT / "src"))
-
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 from tqdm import tqdm
 
-from simulator import generate_burst_times, flare_lightcurve_profile
-from cadence import ztf_cadence
-from period_search import run_lomb_scargle
-from metrics import compute_detection_indicators
+from periodicity_bench.seeding import make_rng
+from periodicity_bench.simulator import generate_burst_times, flare_lightcurve_profile
+from periodicity_bench.cadence import ztf_cadence
+from periodicity_bench.period_search import run_lomb_scargle
+from periodicity_bench.metrics import compute_detection_indicators
+from periodicity_bench.plotting import apply_pub_style, save_pub_figure, PALETTE
 
+ROOT = Path(__file__).resolve().parent.parent
 OUT_DATA = ROOT / "data" / "processed"
 OUT_FIGS = ROOT / "figures"
+WEB_DATA = ROOT / "web" / "public" / "data"
 OUT_DATA.mkdir(parents=True, exist_ok=True)
 OUT_FIGS.mkdir(parents=True, exist_ok=True)
+WEB_DATA.mkdir(parents=True, exist_ok=True)
 
-DRIFT_VALS = np.linspace(-0.006, 0.006, 11)  # Includes ASASSN-14ko at -0.00312
-JITTER_RATIOS = np.linspace(0.0, 0.25, 9)     # sigma / P0
+DRIFT_VALS = np.linspace(-0.012, 0.012, 13)
+JITTER_RATIOS = np.linspace(0.0, 0.25, 9)
 
 
-def run_period_drift_ablation(n_trials: int = 25) -> pd.DataFrame:
+def run_period_drift_ablation(n_trials: int = 35) -> dict:
+    apply_pub_style()
     print(f"\n[Exp 10] Running Period Drift Ablation ({len(JITTER_RATIOS)} x {len(DRIFT_VALS)} grid, {n_trials} trials/cell)...")
 
     P0 = 100.0
     n_flares = 10
     duration = 1100.0
-
     results = []
     pbar = tqdm(total=len(JITTER_RATIOS) * len(DRIFT_VALS), desc="Drift Sweep")
 
-    for jr in JITTER_RATIOS:
-        jit_sigma = jr * P0
-        for pdot in DRIFT_VALS:
-            # Theoretical effective period over observation window
-            p_eff = P0 + 0.5 * pdot * (n_flares * P0)
-
+    for jr_idx, jr in enumerate(JITTER_RATIOS):
+        jit_sigma = float(jr * P0)
+        for p_idx, pdot in enumerate(DRIFT_VALS):
+            p_eff = P0 + 0.5 * float(pdot) * (n_flares * P0)
             rel_count = 0
             sig_count = 0
             errors = []
 
             for trial in range(n_trials):
-                rng = np.random.default_rng(int(jr * 10000 + abs(pdot) * 100000 + trial))
+                rng = make_rng(1000, jr_idx, p_idx, trial)
                 bt = generate_burst_times(
-                    P0=P0,
-                    n_flares=n_flares,
-                    jitter_sigma=jit_sigma,
-                    jitter_model="accumulating",
-                    period_drift=pdot,
-                    rng=rng,
+                    P0=P0, n_flares=n_flares, jitter_sigma=jit_sigma,
+                    jitter_model="accumulating", period_drift=float(pdot), rng=rng,
                 )
-
                 t_obs = ztf_cadence(duration=duration, step=3.0, seasonal_gap=True, dropout_fraction=0.30, rng=rng)
                 flux_obs = flare_lightcurve_profile(t_obs, bt, t_rise=3.0, t_decay=15.0, baseline=0.0)
                 flux_obs += rng.normal(0.0, 0.08, size=len(t_obs))
@@ -82,21 +65,17 @@ def run_period_drift_ablation(n_trials: int = 25) -> pd.DataFrame:
 
                 ls_res = run_lomb_scargle(t_obs, flux_obs, flux_err, p_min=30.0, p_max=300.0)
                 p_hat = ls_res["best_period"]
-                fap = ls_res["fap"]
-
-                # Recovery evaluated against effective physical period
-                ind = compute_detection_indicators(fap=fap, p_hat=p_hat, p_true=p_eff, fap_threshold=0.01, epsilon=0.15)
+                ind = compute_detection_indicators(fap=ls_res["fap"], p_hat=p_hat, p_true=p_eff)
                 if ind["d_reliable"]:
                     rel_count += 1
                 if ind["d_sig"]:
                     sig_count += 1
-
                 errors.append(abs(p_hat - p_eff) / p_eff)
 
             results.append({
-                "jitter_ratio": jr,
-                "pdot": pdot,
-                "p_eff": p_eff,
+                "jitter_ratio": float(jr),
+                "pdot": float(pdot),
+                "p_eff": float(p_eff),
                 "r_reliable": rel_count / n_trials,
                 "r_sig": sig_count / n_trials,
                 "mean_fractional_error": float(np.mean(errors)),
@@ -105,77 +84,96 @@ def run_period_drift_ablation(n_trials: int = 25) -> pd.DataFrame:
 
     pbar.close()
     df = pd.DataFrame(results)
-    out_csv = OUT_DATA / "period_drift_grid_results.csv"
-    df.to_csv(out_csv, index=False)
-    print(f"  + Saved drift grid results -> {out_csv}")
+    df.to_csv(OUT_DATA / "period_drift_grid_results.csv", index=False)
 
-    render_drift_figures(df)
-    return df
+    # Read ASASSN-14ko coordinates if exported by Exp 05, otherwise use measured optical default
+    as_json = WEB_DATA / "asassn14ko.json"
+    as_jr, as_pdot = 0.0438, -0.00312
+    if as_json.exists():
+        with open(as_json, "r", encoding="utf-8") as f:
+            d = json.load(f)
+            as_jr = float(d.get("jitter_ratio_optical", as_jr))
+            as_pdot = float(d.get("pdot", as_pdot))
+
+    _render_drift_figures(df, as_jr=as_jr, as_pdot=as_pdot)
+    _export_web_json(df, n_trials)
+
+    sub_zero_jr = df[np.isclose(df["jitter_ratio"], 0.0)]
+    r_at_pdot0 = float(sub_zero_jr[np.isclose(sub_zero_jr["pdot"], 0.0)]["r_reliable"].iloc[0] * 100.0)
+    r_at_pdot_m012 = float(sub_zero_jr[np.isclose(sub_zero_jr["pdot"], -0.012)]["r_reliable"].iloc[0] * 100.0)
+    r_at_pdot_p012 = float(sub_zero_jr[np.isclose(sub_zero_jr["pdot"], 0.012)]["r_reliable"].iloc[0] * 100.0)
+
+    return {
+        "n_trials_per_cell": n_trials,
+        "total_simulations": int(len(df) * n_trials),
+        "r_reliable_jr0_pdot0_pct": round(r_at_pdot0, 2),
+        "r_reliable_jr0_pdot_m012_pct": round(r_at_pdot_m012, 2),
+        "r_reliable_jr0_pdot_p012_pct": round(r_at_pdot_p012, 2),
+    }
 
 
-def render_drift_figures(df: pd.DataFrame) -> None:
-    fig, (ax_contour, ax_slices) = plt.subplots(1, 2, figsize=(13.5, 5.5), dpi=200)
+def _export_web_json(df: pd.DataFrame, n_trials: int) -> None:
+    z_grid = []
+    for pdot in DRIFT_VALS:
+        row = []
+        for jr in JITTER_RATIOS:
+            val = float(df[np.isclose(df["pdot"], pdot) & np.isclose(df["jitter_ratio"], jr)]["r_reliable"].iloc[0] * 100.0)
+            row.append(round(val, 2))
+        z_grid.append(row)
+    payload = {
+        "jitter_ratios": [round(float(x), 4) for x in JITTER_RATIOS],
+        "pdot_vals": [round(float(x), 5) for x in DRIFT_VALS],
+        "n_trials_per_cell": n_trials,
+        "r_reliable_pct": z_grid,
+    }
+    with open(WEB_DATA / "period_drift_grid.json", "w", encoding="utf-8") as f:
+        json.dump(payload, f)
+    print(f"  + Exported web JSON -> {WEB_DATA / 'period_drift_grid.json'}")
 
-    # 1. 2D Contour Phase Diagram
-    j_vals = sorted(df["jitter_ratio"].unique())
-    pdot_vals = sorted(df["pdot"].unique())
-    J, P = np.meshgrid(j_vals, pdot_vals)
 
+def _render_drift_figures(df: pd.DataFrame, as_jr: float, as_pdot: float) -> None:
+    fig, (ax_contour, ax_slices) = plt.subplots(1, 2, figsize=(13.6, 5.5))
+
+    J, P = np.meshgrid(JITTER_RATIOS, DRIFT_VALS)
     Z_rel = np.zeros_like(J)
-    for i, pdot in enumerate(pdot_vals):
-        for j, jr in enumerate(j_vals):
-            sub = df[(df["pdot"] == pdot) & (df["jitter_ratio"] == jr)]
-            Z_rel[i, j] = sub["r_reliable"].values[0] * 100.0
+    for i, pdot in enumerate(DRIFT_VALS):
+        for j, jr in enumerate(JITTER_RATIOS):
+            Z_rel[i, j] = float(df[np.isclose(df["pdot"], pdot) & np.isclose(df["jitter_ratio"], jr)]["r_reliable"].iloc[0] * 100.0)
 
     cp = ax_contour.contourf(J, P * 1000.0, Z_rel, levels=np.linspace(0, 100, 11), cmap="RdYlBu")
     cbar = fig.colorbar(cp, ax=ax_contour)
-    cbar.set_label(r"Reliable Recovery Rate $R_{\rm reliable}$ (%)", fontsize=10, fontweight="bold")
+    cbar.set_label(r"Reliable Recovery Rate $R_{\rm reliable}$ (%)")
 
-    # Critical 50% contour boundary
     cs = ax_contour.contour(J, P * 1000.0, Z_rel, levels=[50.0], colors="black", linewidths=2.0, linestyles="--")
-    ax_contour.clabel(cs, fmt="50%% Boundary", fontsize=9)
+    ax_contour.clabel(cs, fmt="50%% Boundary", fontsize=8.8)
 
-    # Highlight ASASSN-14ko position
-    ax_contour.scatter([0.0438], [-3.12], color="black", s=70, marker="*", zorder=10,
-                       label=r"ASASSN-14ko ($\dot{P} = -3.12\times 10^{-3}, \sigma/P_0 = 0.044$)")
+    ax_contour.scatter([as_jr], [as_pdot * 1000.0], color="black", s=95, marker="*", zorder=10,
+                       label=rf"ASASSN-14ko ($\dot{{P}}={as_pdot:.5f}, \sigma/P_0={as_jr:.3f}$)")
+    ax_contour.set_xlabel(r"Stochastic Timing Jitter $\sigma / P_0$")
+    ax_contour.set_ylabel(r"Secular Period Drift $\dot{P} = dP/dt$ ($\times 10^{-3}$)")
+    ax_contour.set_title("A. 2D Phase Diagram: Joint Jitter–Drift Recovery Boundary")
+    ax_contour.legend(loc="lower left", fontsize=8.4)
 
-    ax_contour.set_xlabel(r"Stochastic Timing Jitter $\sigma / P_0$", fontsize=10.5, fontweight="bold")
-    ax_contour.set_ylabel(r"Secular Period Drift $\dot{P} = dP/dt$ ($\times 10^{-3}$)", fontsize=10.5, fontweight="bold")
-    ax_contour.set_title("A. 2D Phase Diagram: Periodicity Recovery Boundary\n"
-                         r"Coupling between stochastic jitter and secular drift $\dot{P}$", fontsize=10.5)
-    ax_contour.legend(loc="lower left", fontsize=8.5, framealpha=0.9)
-    ax_contour.grid(True, alpha=0.3, ls=":")
+    colors = [PALETTE["blue"], PALETTE["orange"], PALETTE["green"], PALETTE["red"]]
+    for idx, j_sel in enumerate([0.0, 0.0625, 0.125, 0.1875]):
+        sub = df[np.isclose(df["jitter_ratio"], j_sel, atol=0.01)].sort_values("pdot")
+        ax_slices.plot(sub["pdot"] * 1000.0, sub["r_reliable"] * 100.0, marker="o", lw=1.9,
+                       color=colors[idx], label=rf"$\sigma/P_0 = {j_sel:.3f}$")
 
-    # 2. 1D Cross-Sections
-    colors = ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728"]
-    selected_jitters = [0.0, 0.0625, 0.125, 0.1875]
-
-    for idx, j_sel in enumerate(selected_jitters):
-        sub = df[np.isclose(df["jitter_ratio"], j_sel, atol=0.01)]
-        sub = sub.sort_values("pdot")
-        col = colors[idx % len(colors)]
-        ax_slices.plot(sub["pdot"] * 1000.0, sub["r_reliable"] * 100.0, marker="o", lw=1.8,
-                       color=col, label=f"$\sigma/P_0 = {j_sel:.3f}$")
-
-    ax_slices.axvline(-3.12, color="purple", ls=":", lw=1.5, label=r"ASASSN-14ko Drift ($\dot{P} = -3.12\times 10^{-3}$)")
-    ax_slices.set_xlabel(r"Period Drift $\dot{P} = dP/dt$ ($\times 10^{-3}$)", fontsize=10.5, fontweight="bold")
-    ax_slices.set_ylabel(r"Reliable Recovery Rate $R_{\rm reliable}$ (%)", fontsize=10.5, fontweight="bold")
+    ax_slices.axvline(as_pdot * 1000.0, color=PALETTE["purple"], ls=":", lw=1.6,
+                      label=rf"ASASSN-14ko ($\dot{{P}} = {as_pdot*1000:.2f}\times 10^{{-3}}$)")
+    ax_slices.set_xlabel(r"Period Drift $\dot{P} = dP/dt$ ($\times 10^{-3}$)")
+    ax_slices.set_ylabel(r"Reliable Recovery Rate $R_{\rm reliable}$ (%)")
     ax_slices.set_ylim(-5, 105)
-    ax_slices.grid(True, alpha=0.3, ls="--")
-    ax_slices.set_title("B. Recovery Degradation Across Drift Rates\n"
-                        "Higher drift accelerates the destruction of Fourier coherence", fontsize=10.5)
-    ax_slices.legend(loc="lower center", fontsize=8.5, framealpha=0.9)
+    ax_slices.set_title("B. Recovery Degradation Across Secular Drift Rates")
+    ax_slices.legend(loc="lower center", fontsize=8.4)
 
-    fig.suptitle("Figure 11: The Impact of Secular Period Evolution (dP/dt) on Periodicity Detection\n"
-                 "Demonstrates how orbital decay and timing jitter jointly compress the reliable parameter envelope",
-                 fontsize=12, fontweight="bold", y=0.995)
-
-    plt.tight_layout()
-    fig11_path = OUT_FIGS / "fig11_period_drift_phase_diagram.png"
-    plt.savefig(fig11_path)
-    print(f"  + Saved Figure 11: {fig11_path}")
-    plt.close()
+    fig.suptitle("Figure 11: Secular Period Evolution (dP/dt) Jointly Compresses the Reliable Envelope",
+                 fontsize=12, fontweight="bold", y=1.01)
+    save_pub_figure(fig, OUT_FIGS / "fig11_period_drift_phase_diagram.png")
+    print(f"  + Saved Figure 11: {OUT_FIGS / 'fig11_period_drift_phase_diagram.png'}")
 
 
 if __name__ == "__main__":
-    run_period_drift_ablation(n_trials=25)
+    res = run_period_drift_ablation(n_trials=35)
+    print(json.dumps(res, indent=2))

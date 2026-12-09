@@ -1,0 +1,451 @@
+{
+  "exp01_null_test": {
+    "drw": {
+      "n_trials": 200,
+      "naive_fap_alarm_rate_pct": 91.5,
+      "naive_fap_ci95_pct": [
+        86.81,
+        94.63
+      ],
+      "strict_ls_rate_pct": 3.0,
+      "strict_ls_ci95_pct": [
+        1.38,
+        6.39
+      ],
+      "peak_spacing_rate_pct": 2.0,
+      "peak_spacing_ci95_pct": [
+        0.78,
+        5.03
+      ]
+    },
+    "poisson_flares": {
+      "n_trials": 200,
+      "naive_fap_alarm_rate_pct": 98.5,
+      "naive_fap_ci95_pct": [
+        95.68,
+        99.49
+      ],
+      "strict_ls_rate_pct": 11.5,
+      "strict_ls_ci95_pct": [
+        7.79,
+        16.66
+      ],
+      "peak_spacing_rate_pct": 6.5,
+      "peak_spacing_ci95_pct": [
+        3.84,
+        10.8
+      ]
+    }
+  },
+  "exp02_jitter_ablation": {
+    "n_realizations_per_point": 120,
+    "model_b_50pct_collapse_jitter": 0.2938,
+    "model_b_ls_curve": [
+      {
+        "jitter_ratio": 0.0,
+        "r_sig_pct": 100.0,
+        "r_reliable_pct": 100.0,
+        "reliable_ci95_pct": [
+          96.9,
+          100.0
+        ],
+        "error_p50_pct": 0.43
+      },
+      {
+        "jitter_ratio": 0.05,
+        "r_sig_pct": 100.0,
+        "r_reliable_pct": 100.0,
+        "reliable_ci95_pct": [
+          96.9,
+          100.0
+        ],
+        "error_p50_pct": 1.11
+      },
+      {
+        "jitter_ratio": 0.1,
+        "r_sig_pct": 100.0,
+        "r_reliable_pct": 97.5,
+        "reliable_ci95_pct": [
+          92.91,
+          99.15
+        ],
+        "error_p50_pct": 2.32
+      },
+      {
+        "jitter_ratio": 0.15,
+        "r_sig_pct": 100.0,
+        "r_reliable_pct": 90.83,
+        "reliable_ci95_pct": [
+          84.33,
+          94.8
+        ],
+        "error_p50_pct": 5.26
+      },
+      {
+        "jitter_ratio": 0.2,
+        "r_sig_pct": 100.0,
+        "r_reliable_pct": 73.33,
+        "reliable_ci95_pct": [
+          64.79,
+          80.43
+        ],
+        "error_p50_pct": 6.81
+      },
+      {
+        "jitter_ratio": 0.25,
+        "r_sig_pct": 100.0,
+        "r_reliable_pct": 61.67,
+        "reliable_ci95_pct": [
+          52.73,
+          69.88
+        ],
+        "error_p50_pct": 10.42
+      },
+      {
+        "jitter_ratio": 0.3,
+        "r_sig_pct": 98.33,
+        "r_reliable_pct": 48.33,
+        "reliable_ci95_pct": [
+          39.58,
+          57.19
+        ],
+        "error_p50_pct": 15.92
+      },
+      {
+        "jitter_ratio": 0.35,
+        "r_sig_pct": 98.33,
+        "r_reliable_pct": 37.5,
+        "reliable_ci95_pct": [
+          29.35,
+          46.42
+        ],
+        "error_p50_pct": 19.67
+      }
+    ],
+    "model_a_max_jitter_r_reliable_pct": 27.5,
+    "model_a_max_jitter_error_p50_pct": 30.35
+  },
+  "exp03_cadence_ablation": {
+    "n_runs_per_tier": 120,
+    "tiers": {
+      "A": {
+        "label": "Exp A: Ideal Uniform (No Noise, No Jitter)",
+        "n_runs": 120,
+        "r_sig_pct": 100.0,
+        "r_ls_reliable_pct": 100.0,
+        "ls_ci95_pct": [
+          96.9,
+          100.0
+        ],
+        "r_peak_reliable_pct": 100.0,
+        "peak_ci95_pct": [
+          96.9,
+          100.0
+        ]
+      },
+      "B": {
+        "label": "Exp B: Ideal Uniform + Timing Jitter",
+        "n_runs": 120,
+        "r_sig_pct": 100.0,
+        "r_ls_reliable_pct": 99.17,
+        "ls_ci95_pct": [
+          95.43,
+          99.85
+        ],
+        "r_peak_reliable_pct": 95.83,
+        "peak_ci95_pct": [
+          90.62,
+          98.21
+        ]
+      },
+      "C": {
+        "label": "Exp C: ZTF Cadence + 30% Dropout",
+        "n_runs": 120,
+        "r_sig_pct": 100.0,
+        "r_ls_reliable_pct": 97.5,
+        "ls_ci95_pct": [
+          92.91,
+          99.15
+        ],
+        "r_peak_reliable_pct": 9.17,
+        "peak_ci95_pct": [
+          5.2,
+          15.67
+        ]
+      },
+      "D": {
+        "label": "Exp D: ZTF Cadence + Seasonal Gaps Only",
+        "n_runs": 120,
+        "r_sig_pct": 100.0,
+        "r_ls_reliable_pct": 100.0,
+        "ls_ci95_pct": [
+          96.9,
+          100.0
+        ],
+        "r_peak_reliable_pct": 1.67,
+        "peak_ci95_pct": [
+          0.46,
+          5.87
+        ]
+      },
+      "E": {
+        "label": "Exp E: Full Realistic (Jitter+Gaps+Dropout)",
+        "n_runs": 120,
+        "r_sig_pct": 100.0,
+        "r_ls_reliable_pct": 93.33,
+        "ls_ci95_pct": [
+          87.39,
+          96.58
+        ],
+        "r_peak_reliable_pct": 24.17,
+        "peak_ci95_pct": [
+          17.39,
+          32.55
+        ]
+      }
+    }
+  },
+  "exp04_window_aliasing": {
+    "true_period_days": 100.0,
+    "f_yr_inv_days": 0.002738,
+    "window_power_at_1yr": 0.0905,
+    "alias_minus_days": 137.7,
+    "alias_minus_error_pct": 37.7,
+    "alias_plus_days": 78.51,
+    "alias_plus_error_pct": -21.49
+  },
+  "exp05_asassn14ko": {
+    "n_epochs": 895,
+    "baseline_days": 2209.71,
+    "baseline_years": 6.05,
+    "n_flares_detected": 19,
+    "lomb_scargle_period_days": 111.947,
+    "lomb_scargle_fap": 1.5157368845312918e-53,
+    "d_reliable": true,
+    "linear_period_days": 112.546,
+    "linear_rms_days": 7.427,
+    "quad_period_days": 115.959,
+    "quad_period_err_days": 0.768,
+    "pdot": -0.00312,
+    "pdot_err": 0.00066,
+    "quad_rms_days": 5.078,
+    "jitter_ratio_optical": 0.0438,
+    "jitter_ratio_optical_err": 0.0098,
+    "catalog_targets": [
+      {
+        "target": "ASASSN-14ko",
+        "category": "Repeating TDE (Gold Standard)",
+        "period_days": 115.2,
+        "period_dot": -0.0026,
+        "jitter_rel": 0.019,
+        "offset_kpc": 0.0
+      },
+      {
+        "target": "AT2020vdq",
+        "category": "Repeating TDE (2 flares)",
+        "period_days": 947.0,
+        "period_dot": 0.0,
+        "jitter_rel": 0.05,
+        "offset_kpc": 0.0
+      },
+      {
+        "target": "AT2024tvd",
+        "category": "Off-nuclear TDE (Offset Recoil / Wandering SMBH)",
+        "period_days": 0.0,
+        "period_dot": 0.0,
+        "jitter_rel": 0.0,
+        "offset_kpc": 0.808
+      },
+      {
+        "target": "AT2022dbl",
+        "category": "Repeating TDE (2 flares)",
+        "period_days": 700.0,
+        "period_dot": 0.0,
+        "jitter_rel": 0.04,
+        "offset_kpc": 0.0
+      },
+      {
+        "target": "AT2018fyk",
+        "category": "Repeating TDE (2 flares)",
+        "period_days": 1216.0,
+        "period_dot": 0.0,
+        "jitter_rel": 0.06,
+        "offset_kpc": 0.0
+      }
+    ]
+  },
+  "exp06_ml_reliability": {
+    "n_total": 1200,
+    "n_periodic": 600,
+    "n_drw": 300,
+    "n_poisson": 300,
+    "n_reliable": 401,
+    "models": {
+      "logistic_regression": {
+        "name": "Logistic Regression",
+        "test_roc_auc": 0.9004,
+        "test_avg_precision": 0.8306,
+        "test_brier": 0.1357,
+        "cv_roc_auc_mean": 0.8931,
+        "cv_roc_auc_std": 0.0188,
+        "cv_ap_mean": 0.8112
+      },
+      "random_forest": {
+        "name": "Random Forest",
+        "test_roc_auc": 0.9045,
+        "test_avg_precision": 0.8366,
+        "test_brier": 0.1274,
+        "cv_roc_auc_mean": 0.9043,
+        "cv_roc_auc_std": 0.0178,
+        "cv_ap_mean": 0.8355
+      },
+      "gradient_boosting": {
+        "name": "Gradient Boosting",
+        "test_roc_auc": 0.8994,
+        "test_avg_precision": 0.8313,
+        "test_brier": 0.1219,
+        "cv_roc_auc_mean": 0.9009,
+        "cv_roc_auc_std": 0.0181,
+        "cv_ap_mean": 0.8295
+      }
+    },
+    "broker_fap_subset": {
+      "n_test_flagged": 279,
+      "positive_fraction": 0.3584,
+      "rf_roc_auc": 0.8953,
+      "rf_avg_precision": 0.8375
+    },
+    "no_fap_ablation": {
+      "rf_roc_auc": 0.9074,
+      "rf_avg_precision": 0.8427,
+      "cv_roc_auc_mean": 0.8997
+    },
+    "asassn14ko_trust_score": 0.2663,
+    "permutation_importances": [
+      {
+        "feature": "flux_skewness",
+        "importance": 0.064,
+        "std": 0.0173
+      },
+      {
+        "feature": "log_fap",
+        "importance": 0.0207,
+        "std": 0.0086
+      },
+      {
+        "feature": "duty_cycle",
+        "importance": 0.0195,
+        "std": 0.0062
+      },
+      {
+        "feature": "peaks_per_cycle",
+        "importance": 0.0187,
+        "std": 0.0068
+      },
+      {
+        "feature": "spectral_concentration",
+        "importance": 0.0085,
+        "std": 0.0038
+      },
+      {
+        "feature": "harmonic_ratio",
+        "importance": 0.0034,
+        "std": 0.0023
+      },
+      {
+        "feature": "phase_dispersion",
+        "importance": 0.0034,
+        "std": 0.0035
+      },
+      {
+        "feature": "power_to_mean",
+        "importance": 0.0032,
+        "std": 0.0015
+      },
+      {
+        "feature": "second_peak_ratio",
+        "importance": 0.0026,
+        "std": 0.0014
+      },
+      {
+        "feature": "window_power_at_peak",
+        "importance": 0.0024,
+        "std": 0.0027
+      },
+      {
+        "feature": "ls_power",
+        "importance": 0.0012,
+        "std": 0.0032
+      },
+      {
+        "feature": "peak_rayleigh_r",
+        "importance": -0.0003,
+        "std": 0.0021
+      }
+    ]
+  },
+  "exp07_failure_map_3d": {
+    "n_trials_per_cell": 35,
+    "total_simulations": 4200,
+    "n8_snr25_r_reliable_jr0_pct": 100.0,
+    "n8_snr25_r_reliable_jr035_pct": 54.29,
+    "n8_snr25_r_sig_jr035_pct": 100.0
+  },
+  "exp08_causal_cadence": {
+    "seed": 2,
+    "regimes": [
+      {
+        "name": "Regime 1: Perfect Uniform Cadence",
+        "n_obs": 950,
+        "p_hat_days": 143.54,
+        "period_error_pct": 2.53,
+        "fap": 2.6659054093439977e-45,
+        "d_reliable": true
+      },
+      {
+        "name": "Regime 2: Irregular Continuous Cadence",
+        "n_obs": 316,
+        "p_hat_days": 143.15,
+        "period_error_pct": 2.25,
+        "fap": 1.2677646799390605e-14,
+        "d_reliable": true
+      },
+      {
+        "name": "Regime 3: ZTF-like + Seasonal Gaps + 35% Dropout",
+        "n_obs": 171,
+        "p_hat_days": 187.57,
+        "period_error_pct": 33.98,
+        "fap": 0.0040963569910628,
+        "d_reliable": false
+      }
+    ]
+  },
+  "exp09_phase_coherence_3d": {
+    "n_trials_per_point": 50,
+    "scenario_rayleigh_r": {
+      "clockwork": 1.0,
+      "stationary": 0.8783,
+      "random_walk": 0.2607,
+      "decay": 0.8993
+    },
+    "sweep_r_at_jr0": 1.0,
+    "sweep_r_at_jr035": 0.2964
+  },
+  "exp10_period_drift": {
+    "n_trials_per_cell": 35,
+    "total_simulations": 4095,
+    "r_reliable_jr0_pdot0_pct": 100.0,
+    "r_reliable_jr0_pdot_m012_pct": 100.0,
+    "r_reliable_jr0_pdot_p012_pct": 100.0
+  },
+  "exp11_physics_1pn_and_gp": {
+    "mean_precession_deg": 60.639,
+    "pdot_pericenter": -0.00311,
+    "pdot_measured": -0.00366,
+    "theoretical_pdot": -0.00312,
+    "gp_period_days": 40.0,
+    "gp_error_pct": 65.28,
+    "ls_period_days": 111.49,
+    "ls_error_pct": 3.22
+  }
+}

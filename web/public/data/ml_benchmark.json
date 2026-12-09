@@ -1,0 +1,110 @@
+{
+  "n_total": 1200,
+  "n_periodic": 600,
+  "n_drw": 300,
+  "n_poisson": 300,
+  "n_reliable": 401,
+  "models": {
+    "logistic_regression": {
+      "name": "Logistic Regression",
+      "test_roc_auc": 0.9004,
+      "test_avg_precision": 0.8306,
+      "test_brier": 0.1357,
+      "cv_roc_auc_mean": 0.8931,
+      "cv_roc_auc_std": 0.0188,
+      "cv_ap_mean": 0.8112
+    },
+    "random_forest": {
+      "name": "Random Forest",
+      "test_roc_auc": 0.9045,
+      "test_avg_precision": 0.8366,
+      "test_brier": 0.1274,
+      "cv_roc_auc_mean": 0.9043,
+      "cv_roc_auc_std": 0.0178,
+      "cv_ap_mean": 0.8355
+    },
+    "gradient_boosting": {
+      "name": "Gradient Boosting",
+      "test_roc_auc": 0.8994,
+      "test_avg_precision": 0.8313,
+      "test_brier": 0.1219,
+      "cv_roc_auc_mean": 0.9009,
+      "cv_roc_auc_std": 0.0181,
+      "cv_ap_mean": 0.8295
+    }
+  },
+  "broker_fap_subset": {
+    "n_test_flagged": 279,
+    "positive_fraction": 0.3584,
+    "rf_roc_auc": 0.8953,
+    "rf_avg_precision": 0.8375
+  },
+  "no_fap_ablation": {
+    "rf_roc_auc": 0.9074,
+    "rf_avg_precision": 0.8427,
+    "cv_roc_auc_mean": 0.8997
+  },
+  "asassn14ko_trust_score": 0.2663,
+  "permutation_importances": [
+    {
+      "feature": "flux_skewness",
+      "importance": 0.064,
+      "std": 0.0173
+    },
+    {
+      "feature": "log_fap",
+      "importance": 0.0207,
+      "std": 0.0086
+    },
+    {
+      "feature": "duty_cycle",
+      "importance": 0.0195,
+      "std": 0.0062
+    },
+    {
+      "feature": "peaks_per_cycle",
+      "importance": 0.0187,
+      "std": 0.0068
+    },
+    {
+      "feature": "spectral_concentration",
+      "importance": 0.0085,
+      "std": 0.0038
+    },
+    {
+      "feature": "harmonic_ratio",
+      "importance": 0.0034,
+      "std": 0.0023
+    },
+    {
+      "feature": "phase_dispersion",
+      "importance": 0.0034,
+      "std": 0.0035
+    },
+    {
+      "feature": "power_to_mean",
+      "importance": 0.0032,
+      "std": 0.0015
+    },
+    {
+      "feature": "second_peak_ratio",
+      "importance": 0.0026,
+      "std": 0.0014
+    },
+    {
+      "feature": "window_power_at_peak",
+      "importance": 0.0024,
+      "std": 0.0027
+    },
+    {
+      "feature": "ls_power",
+      "importance": 0.0012,
+      "std": 0.0032
+    },
+    {
+      "feature": "peak_rayleigh_r",
+      "importance": -0.0003,
+      "std": 0.0021
+    }
+  ]
+}

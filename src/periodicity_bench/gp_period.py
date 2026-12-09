@@ -22,16 +22,12 @@ def build_gp_model(
     period: float,
     sigma: float = 1.0,
     Q0: float = 8.0,
-    dQ: float = 4.0,
-    f: float = 0.5,
 ) -> celerite2.GaussianProcess:
-    """Instantiate a celerite2 GaussianProcess with a RotationTerm kernel."""
-    kernel = terms.RotationTerm(
+    """Instantiate a celerite2 GaussianProcess with a single-mode SHOTerm kernel."""
+    kernel = terms.SHOTerm(
         sigma=sigma,
-        period=period,
-        Q0=Q0,
-        dQ=dQ,
-        f=f,
+        rho=period,
+        Q=Q0,
     )
     return celerite2.GaussianProcess(kernel, mean=0.0)
 
