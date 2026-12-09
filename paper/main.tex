@@ -1,0 +1,324 @@
+\documentclass[twocolumn,10pt]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{geometry}
+\usepackage{natbib}
+\usepackage{xcolor}
+\usepackage{float}
+
+\geometry{margin=0.72in}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue!60!black,
+    citecolor=blue!60!black,
+    urlcolor=blue!60!black
+}
+
+\title{\textbf{Statistical Significance Is Not Physical Period Recovery:}\\
+A Deterministic Benchmark, Relativistic Dynamical Validation, and Machine Learning Filter for Irregular Repeating Transients}
+
+\author{
+  Gia Sy Thong (\texttt{gsthong})\\
+  \small Open-Source Time-Domain Astrophysics Benchmark (\href{https://github.com/gsthong/periodicity-robustness}{github.com/gsthong/periodicity-robustness})\\
+  \small Interactive 3D Observatory: \href{https://gsthong.github.io/periodicity-robustness/}{gsthong.github.io/periodicity-robustness}
+}
+
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Wide-field optical time-domain alert brokers such as ZTF, ALeRCE, Fink, and the Vera C.\ Rubin Observatory LSST rely heavily on Fourier-based periodograms—principally the Lomb--Scargle (LS) periodogram and Baluev false alarm probability (FAP) thresholds—to identify repeating nuclear transients, partial tidal disruption events (pTDEs), and quasi-periodic eruptions (QPEs). We present a deterministic, open-source 11-experiment benchmark suite (\texttt{periodicity-robustness} v2.0) demonstrating quantitatively that \emph{statistical significance} ($R_{\rm sig} = P(\mathrm{FAP} < 0.01)$) diverges sharply from \emph{true physical period recovery} ($R_{\rm reliable} = P(\mathrm{FAP} < 0.01 \;\wedge\; |\hat{P} - P_0|/P_0 < 0.15)$). Across 400 null-hypothesis light curves sampled under realistic ZTF-like cadences, naive $\mathrm{FAP} < 0.01$ thresholds falsely flag $91.5\%$ of Damped Random Walk (AGN red-noise) light curves and $98.5\%$ of stationary Poisson burst trains. Under accumulating random-walk timing jitter (Model B), $R_{\rm sig}$ stays between $98.33\%$ and $100.0\%$ across $\sigma_{\rm jitter}/P_0 \in [0, 0.35]$, whereas $R_{\rm reliable}$ collapses past $\sigma_{\rm jitter}/P_0 \approx 0.294$ down to $37.50\%$ at $\sigma/P_0 = 0.35$. Through a five-tier cadence ablation, a 4,200-run 3D parameter sweep, and a causal single-source observation experiment, we isolate seasonal solar-exclusion gaps ($\sim 80\,\mathrm{d\,yr^{-1}}$) as the causal trigger of high-significance 1-year window aliases ($|f_0 \pm f_{\rm yr}|$). Validating on 895 ASAS-SN optical epochs of the gold-standard pTDE ASASSN-14ko recovers $\dot{P} = -0.00312 \pm 0.00066$ and optical jitter $\sigma/P_0 = 0.0438 \pm 0.0098$, consistent with continuous 1PN Schwarzschild \texttt{REBOUNDx} orbit integrations ($\dot{P}_{\rm peri} = -0.00311$, $\Delta\omega = 60.64^\circ\,\mathrm{orbit^{-1}}$). Finally, a 12-feature Random Forest reliability filter achieves $\mathrm{ROC\text{-}AUC} = 0.904$ (5-fold CV) across 1,200 matched periodic and null light curves and $\mathrm{ROC\text{-}AUC} = 0.895$ among broker-flagged ($\mathrm{FAP} < 0.01$) candidates, while revealing important sim-to-real calibration boundaries and blind stationary Gaussian Process failure modes on impulsive flares.
+\end{abstract}
+
+\section{Introduction}
+Repeating nuclear transients—including repeating partial tidal disruption events (pTDEs) such as ASASSN-14ko \citep{payne2021,payne2022,payne2023}, AT2020vdq \citep{somalwar2023}, AT2022dbl \citep{arcavi2024}, and AT2018fyk \citep{wevers2023}, alongside X-ray quasi-periodic eruptions (QPEs) such as eRO-QPE1 and eRO-QPE2 \citep{arcodia2021,arcodia2024,chakraborty2024}—probe extreme-mass-ratio stellar dynamics and accretion physics in the strong-gravity regime around supermassive black holes (SMBHs). Off-nuclear discoveries like AT2024tvd \citep{yao2025} further highlight the need for automated alert-broker pipelines to separate genuinely periodic relativistic orbits from stochastic AGN variability and wandering transients.
+
+Standard survey period-finding pipelines rely on the Lomb--Scargle (LS) periodogram \citep{scargle1982,zechmeister2009,vanderplas2018} paired with analytical False Alarm Probability (FAP) bounds \citep{baluev2008} calibrated against uncorrelated white Gaussian noise. Yet astrophysical repeaters violate every assumption behind white-noise FAP calibration:
+\begin{enumerate}
+    \item \textbf{Intrinsic Timing Jitter:} Hydrodynamic stream collisions and orbital perturbations induce non-accumulating clock wobble (Model A) or accumulating random-walk phase diffusion (Model B), shifting eRO-QPE1 to $\sigma/P_0 \approx 0.178$ \citep{chakraborty2024}.
+    \item \textbf{Secular Orbital Decay:} Tidal envelope stripping extracts orbital energy at periapsis, shrinking the period over successive orbits (e.g., $\dot{P} \approx -0.0026$ in ASASSN-14ko).
+    \item \textbf{Correlated Red Noise and Stochastic Flares:} AGN optical light curves follow a Damped Random Walk (DRW) $P(f) \propto f^{-2}$ \citep{kelly2009,timmer1995}, concentrating power at low frequencies that easily exceed white-noise FAP thresholds.
+    \item \textbf{Irregular Cadence and Solar Exclusion Windows:} Ground-based surveys suffer weather dropouts and annual $\sim 80\,\mathrm{d}$ Sun-conjunction gaps, injecting a strong peak at $f_{\rm yr} = 1/365.25\,\mathrm{d}^{-1}$ in the spectral window function $|W(f)|^2$.
+\end{enumerate}
+
+This paper introduces \texttt{periodicity-robustness} v2.0, a fully reproducible open-source benchmark suite designed to quantify exactly when and why statistical significance diverges from physical period recovery.
+
+\section{Mathematical and Evaluation Framework}
+
+\subsection{Formal Detection Reliability Metrics}
+For any candidate period $\hat{P}$ and analytical Baluev $\mathrm{FAP}$ returned by a periodogram given ground-truth physical period $P_0$, we define three binary indicators:
+\begin{align}
+    D_{\rm sig} &= \mathbf{1}\left[\mathrm{FAP} < \alpha\right], \quad (\alpha = 0.01), \\
+    D_{\rm correct} &= \mathbf{1}\left[\frac{|\hat{P} - P_0|}{P_0} < \epsilon\right], \quad (\epsilon = 0.15), \\
+    D_{\rm reliable} &= D_{\rm sig} \times D_{\rm correct}.
+\end{align}
+Across a Monte Carlo ensemble of $N$ realizations, the corresponding empirical rates are the \emph{significance rate} $R_{\rm sig} = \mathbb{E}[D_{\rm sig}]$, \emph{period recovery rate} $R_{\rm period} = \mathbb{E}[D_{\rm correct}]$, and \emph{reliable detection rate} $R_{\rm reliable} = \mathbb{E}[D_{\rm reliable}]$. All binomial confidence intervals are computed using exact 95\% Wilson score intervals.
+
+\subsection{Timing Jitter and Secular Drift Models}
+We contrast two physical timing models anchored at initial burst epoch $t_0 = 30\,\mathrm{d}$:
+\begin{itemize}
+    \item \textbf{Model A (Non-Accumulating Phase Wobble):} Flares oscillate around a fixed clockwork ephemeris with clipped Gaussian perturbations $|\varepsilon_n| \le 0.45 P_0$:
+    \begin{equation}
+        t_n = t_0 + n P_0 + \frac{1}{2}\dot{P} P_0 n^2 + \varepsilon_n, \quad \varepsilon_n \sim \mathcal{N}(0, \sigma_{\rm jitter}^2).
+    \end{equation}
+    \item \textbf{Model B (Accumulating Orbital Random Walk):} Each inter-burst waiting time $\Delta t_k = t_{k+1} - t_k$ is drawn independently from a strictly positive lognormal distribution preserving chronological ordering:
+    \begin{equation}
+        \mu_k = \max\left(0.1 P_0,\, P_0 (1 + k \dot{P})\right), \quad \ln \Delta t_k \sim \mathcal{N}(m_k, s_k^2),
+    \end{equation}
+    where $s_k^2 = \ln(1 + \sigma_{\rm jitter}^2 / \mu_k^2)$ and $m_k = \ln \mu_k - \frac{1}{2} s_k^2$. Consequently, timing variance grows linearly with cycle number: $\mathrm{Var}(t_n) \approx n \sigma_{\rm jitter}^2$.
+\end{itemize}
+
+Each flare at peak time $t_k$ follows an asymmetric impulsive shock profile with fast Gaussian rise ($t_{\rm rise} = 3\,\mathrm{d}$) and exponential decay ($t_{\rm decay} = 15\,\mathrm{d}$), sampled under either uniform cadence ($\Delta t = 1$--$3\,\mathrm{d}$) or ZTF-like survey cadence ($\Delta t = 3 \pm 0.5\,\mathrm{d}$, 30\% random weather dropout, and an 80-day solar gap covering $\mathrm{DOY} \in [200, 280]$). All Monte Carlo sweeps use collision-free \texttt{numpy.random.SeedSequence} generators.
+
+\subsection{Rayleigh Phase Coherence}
+To diagnose Fourier breakdown geometrically, we fold flare arrival times onto orbital phase $\phi_j = (t_j / P_0) \bmod 1$ and compute the circular Rayleigh vector strength:
+\begin{equation}
+    R = \frac{1}{N_{\rm flares}} \left| \sum_{j=1}^{N_{\rm flares}} \exp(2\pi i \phi_j) \right| \in [0, 1],
+\end{equation}
+where $R = 1$ denotes clockwork phase alignment and $R \to 0$ denotes complete phase diffusion across $[0, 1)$.
+
+\section{Null Hypothesis Benchmark: The Naive FAP Trap}
+Experiment 01 evaluates 200 ZTF-sampled realizations each of two non-periodic null processes ($T = 1000\,\mathrm{d}$, $\sigma_{\rm noise} = 0.08$, $P_{\rm ref} = 100\,\mathrm{d}$): (1) an Ornstein--Uhlenbeck Damped Random Walk ($\tau_{\rm decorr} = 150\,\mathrm{d}$, $\sigma_{\rm DRW} = 0.20$) and (2) stationary hard-core Poisson random bursts ($N_{\rm expected}=8$, minimum separation $20\,\mathrm{d}$).
+
+\begin{table}[t]
+\centering
+\caption{Empirical False Alarm Rates (FAR) on Non-Periodic Null Processes ($N = 200$ trials each, with 95\% Wilson CIs).}
+\label{tab:null}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Null Process & Naive LS ($\mathrm{FAP}<0.01$) & Strict LS ($D_{\rm reliable}$) & Peak Spacing \\
+\midrule
+DRW Red Noise & $91.5\%$ $[86.8, 94.6]$ & $3.0\%$ $[1.4, 6.4]$ & $2.0\%$ $[0.8, 5.0]$ \\
+Poisson Bursts & $98.5\%$ $[95.7, 99.5]$ & $11.5\%$ $[7.8, 16.7]$ & $6.5\%$ $[3.8, 10.8]$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+As summarized in Table~\ref{tab:null} and Figure~\ref{fig:null}, naive $\mathrm{FAP} < 0.01$ triggers false periodicity alarms in \textbf{91.5\%} of DRW red-noise curves and \textbf{98.5\%} of Poisson burst trains. White-noise analytical FAPs systematically understate the null power spectral density of red-noise and impulsive stochastic transients. Requiring period consistency within $\epsilon = 0.15$ of a physical prior suppresses DRW false alarms to $3.0\%$, though Poisson bursts still accidentally align within 15\% of $100\,\mathrm{d}$ in $11.5\%$ of trials.
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\columnwidth]{../figures/fig3_null_false_alarms.png}
+    \caption{Empirical False Alarm Rates across 200 DRW red-noise and 200 Poisson burst trials with 95\% Wilson intervals. Naive $\mathrm{FAP} < 0.01$ fires in 91.5\%--98.5\% of purely non-periodic curves.}
+    \label{fig:null}
+\end{figure}
+
+\section{Timing Jitter Ablation and the Core Divergence}
+Experiment 02 sweeps $\sigma_{\rm jitter}/P_0 \in [0.00, 0.35]$ across 8 steps ($120$ realizations per point for both Model A and Model B under ZTF-like cadence). Figures~\ref{fig:err} and~\ref{fig:thesis} establish our central result:
+
+\begin{itemize}
+    \item \textbf{Significance Remains Saturated:} Under Model B, Lomb--Scargle statistical significance $R_{\rm sig}$ remains at \textbf{100.0\%} for $\sigma/P_0 \le 0.25$ and \textbf{98.33\%} even at extreme $\sigma/P_0 = 0.35$.
+    \item \textbf{Physical Recovery Collapses:} Reliable period recovery $R_{\rm reliable}$ drops from $100.0\%$ ($\sigma/P_0 \le 0.05$, median error $0.43\%$--$1.11\%$) to $90.83\%$ ($\sigma/P_0 = 0.15$), $73.33\%$ ($\sigma/P_0 = 0.20$), $61.67\%$ ($\sigma/P_0 = 0.25$), crossing the $50\%$ threshold at $\sigma/P_0 = \mathbf{0.294}$, and falling to \textbf{37.50\%} (median error $19.67\%$) at $\sigma/P_0 = 0.35$.
+    \item \textbf{Astrophysical Regimes:} Stable systems such as eRO-QPE2 ($\sigma/P_0 = 0.016$) and ASASSN-14ko ($\sigma/P_0 = 0.0438$ in optical) reside safely in the $>97\%$ recovery plateau, whereas chaotic systems like eRO-QPE1 ($\sigma/P_0 = 0.178$) sit on the steep collapse slope.
+\end{itemize}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\columnwidth]{../figures/fig1_period_error_vs_jitter.png}
+    \caption{Median relative period error (with 16th--84th percentile bands) versus dimensionless timing jitter for Model A and Model B.}
+    \label{fig:err}
+\end{figure}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\columnwidth]{../figures/fig2_detection_vs_reliability.png}
+    \caption{Core Thesis Plot: $R_{\rm sig}$ (red) remains near 100\% across all jitter levels while physical recovery $R_{\rm reliable}$ (blue) collapses past $\sigma/P_0 \approx 0.294$.}
+    \label{fig:thesis}
+\end{figure}
+
+\section{Cadence Ablation, Window Aliasing, and Causal Isolation}
+
+\subsection{Five-Tier Cadence Ablation}
+Experiment 03 decouples intrinsic jitter ($\sigma = 15\,\mathrm{d}$) from survey sampling artifacts across five tiers (120 runs each; Table~\ref{tab:cadence} and Figure~\ref{fig:cadence}). While Lomb--Scargle maintains $93.33\%$ recovery in Exp E, direct time-domain peak-interval estimation collapses from $95.83\%$ (uniform + jitter) to \textbf{9.17\%} under 30\% weather dropouts and \textbf{1.67\%} under seasonal gaps alone because missed flares double the apparent inter-peak spacing ($P \to 2P$).
+
+\begin{table}[t]
+\centering
+\caption{Five-Tier Cadence Ablation Summary ($N = 120$ runs per tier, $\sigma_{\rm jitter}=15\,\mathrm{d}$ where enabled).}
+\label{tab:cadence}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Ablation Tier & $R_{\rm sig}$ & $R_{\rm reliable}$ (LS) & $R_{\rm reliable}$ (Peak) \\
+\midrule
+A: Ideal Uniform & $100.0\%$ & $100.0\%$ $[96.9, 100.0]$ & $100.0\%$ $[96.9, 100.0]$ \\
+B: Uniform + Jitter & $100.0\%$ & $99.17\%$ $[95.4, 99.9]$ & $95.83\%$ $[90.6, 98.2]$ \\
+C: ZTF + 30\% Dropout & $100.0\%$ & $97.50\%$ $[92.9, 99.2]$ & $9.17\%$ $[5.2, 15.7]$ \\
+D: ZTF + Seasonal Gaps & $100.0\%$ & $100.0\%$ $[96.9, 100.0]$ & $1.67\%$ $[0.5, 5.9]$ \\
+E: Full Realistic & $100.0\%$ & $93.33\%$ $[87.4, 96.6]$ & $24.17\%$ $[17.4, 32.6]$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\columnwidth]{../figures/fig4_cadence_ablation.png}
+    \caption{Five-tier ablation isolating timing jitter, stochastic dropout, and seasonal solar gaps with 95\% Wilson CIs.}
+    \label{fig:cadence}
+\end{figure}
+
+\subsection{The 1-Year Spectral Window Alias Trap}
+By the convolution theorem, the observed power spectrum is the convolution of the true signal spectrum with the spectral window power $|W(f)|^2 = \left|\frac{1}{N}\sum_{k=1}^N e^{-2\pi i f t_k}\right|^2$:
+\begin{equation}
+    P_{\rm obs}(f) = P_{\rm true}(f) * |W(f)|^2.
+\end{equation}
+In Experiment 04 (Figure~\ref{fig:alias}), annual $80\,\mathrm{d}$ solar gaps generate a prominent peak at $f_{\rm yr} = 0.002738\,\mathrm{d^{-1}}$ ($365.25\,\mathrm{d}$) with $|W(f_{\rm yr})|^2 = 0.0905$. For $P_0 = 100\,\mathrm{d}$ ($f_0 = 0.01\,\mathrm{d^{-1}}$), first-order sidebands $f_{\rm alias} = |f_0 \pm f_{\rm yr}|$ appear at \textbf{137.70 d} ($+37.70\%$ error) and \textbf{78.51 d} ($-21.49\%$ error).
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\columnwidth]{../figures/fig5_window_aliasing.png}
+    \caption{ZTF seasonal cadence (left), spectral window power $|W(f)|^2$ showing the 1-year peak (center), and convolved Lomb--Scargle sidebands at 137.7 d and 78.5 d (right).}
+    \label{fig:alias}
+\end{figure}
+
+\subsection{Causal Observation Ablation on an Identical Emitter}
+Experiment 08 locks a single physical burst sequence ($P_0 = 140\,\mathrm{d}$, $N_{\rm flares}=6$, $\sigma_{\rm jitter}=18\,\mathrm{d}$, seed 2) and observes it under three cadences (Figure~\ref{fig:causal}):
+\begin{itemize}
+    \item \textbf{Regime 1 (Uniform, $N=950$):} $\hat{P} = 143.54\,\mathrm{d}$ ($2.53\%$ error), $\mathrm{FAP} = 2.67\times 10^{-45}$ ($D_{\rm reliable} = 1$).
+    \item \textbf{Regime 2 (Irregular Continuous, $N=316$):} $\hat{P} = 143.15\,\mathrm{d}$ ($2.25\%$ error), $\mathrm{FAP} = 1.27\times 10^{-14}$ ($D_{\rm reliable} = 1$).
+    \item \textbf{Regime 3 (ZTF + Seasonal Gaps + 35\% Dropout, $N=171$):} $\hat{P} = 187.57\,\mathrm{d}$ (\textbf{33.98\% error}), yet $\mathrm{FAP} = 4.10 \times 10^{-3} < 0.01$ ($D_{\rm reliable} = 0$).
+\end{itemize}
+Because the physical source is strictly identical across all three rows, Regime 3 proves causally that seasonal window gaps alone can flip a reliable detection into a statistically significant false-period trap.
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\columnwidth]{../figures/fig9_causal_cadence_comparison.png}
+    \caption{Causal cadence ablation: identical physical burst train yields $\hat{P} \approx 143\,\mathrm{d}$ under continuous cadences (top/middle) but falls into a significant $\hat{P} = 187.6\,\mathrm{d}$ ($\mathrm{FAP}=4.1\times 10^{-3}$) alias under ZTF seasonal gaps (bottom).}
+    \label{fig:causal}
+\end{figure}
+
+\section{3D Failure Landscape, Phase Decoherence, and Secular Drift}
+
+\subsection{3D Failure Map ($\sigma/P_0 \times \mathrm{SNR} \times N_{\rm bursts}$)}
+Experiment 07 evaluates 4,200 realizations over 120 grid cells ($N_{\rm bursts} \in \{5, 8, 12\}$, $\mathrm{SNR} \in [3, 25]$, $\sigma/P_0 \in [0, 0.35]$; Figure~\ref{fig:3dmap}). Even at high $\mathrm{SNR} = 25$ with $N_{\rm bursts}=8$, $R_{\rm reliable}$ falls from $100.0\%$ ($\sigma/P_0=0$) to \textbf{54.29\%} ($\sigma/P_0=0.35$) while $R_{\rm sig}$ stays pinned at \textbf{100.0\%}. Higher photometric precision cannot rescue an inherently stochastic clock.
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\columnwidth]{../figures/fig8_failure_map_3d.png}
+    \caption{3D reliability surface for $N=8$ bursts showing the steep timing-jitter cliff across all SNR levels.}
+    \label{fig:3dmap}
+\end{figure}
+
+\subsection{3D Phase Coherence Breakdown}
+Experiment 09 maps light curves into $(t/P_0, \phi, \mathrm{Flux})$ space and tracks Rayleigh $R$ across 50 trials per jitter step (Figure~\ref{fig:phase}). Clockwork orbits maintain $R = 1.000$, Model A stationary wobble ($\sigma=0.08 P_0$) preserves $R = 0.878$, and ASASSN-14ko-like secular decay preserves $R = 0.899$ over 10 cycles, whereas Model B random-walk jitter ($\sigma = 0.15 P_0$) destroys coherence down to $R = 0.261$. Across the sweep, $R$ declines monotonically from $1.000$ to $0.296$, directly preceding the collapse of $R_{\rm reliable}$.
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\columnwidth]{../figures/fig10_3d_phase_coherence.png}
+    \caption{3D phase--time--flux trajectories (A, B), unfolded burst phases (C), and quantitative link between Rayleigh vector strength $R$ and $R_{\rm reliable}$ (D).}
+    \label{fig:phase}
+\end{figure}
+
+\subsection{Joint Timing Jitter and Secular Drift ($\dot{P}$) Phase Diagram}
+Experiment 10 sweeps 4,095 simulations across $\dot{P} \in [-0.012, +0.012]$ and $\sigma/P_0 \in [0, 0.25]$ (Figure~\ref{fig:drift}). Over 10 cycles, ASASSN-14ko ($\dot{P} = -0.00312$, $\sigma/P_0 = 0.0438$) sits well inside the $R_{\rm reliable} > 90\%$ envelope, whereas larger secular drifts shrink the tolerable stochastic jitter budget before the 50\% failure boundary is crossed.
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\columnwidth]{../figures/fig11_period_drift_phase_diagram.png}
+    \caption{2D failure boundary in $(\sigma/P_0, \dot{P})$ space with the measured optical locus of ASASSN-14ko marked by the star.}
+    \label{fig:drift}
+\end{figure}
+
+\section{Astrophysical Validation: ASASSN-14ko and 1PN Relativistic Mechanics}
+
+\subsection{ASASSN-14ko Optical Ephemeris Validation}
+Applying our exact benchmark pipeline to 895 real ASAS-SN $V$- and $g$-band epochs of ASASSN-14ko spanning $2209.71\,\mathrm{d}$ ($6.05\,\mathrm{yr}$) \citep{payne2021} detects 19 outbursts and recovers $P_{\rm LS} = 111.95\,\mathrm{d}$ ($\mathrm{FAP} = 1.52 \times 10^{-53}$, $D_{\rm reliable} = 1$; Figure~\ref{fig:14ko} and Table~\ref{tab:targets}). A linear $O-C$ fit yields $P_{\rm lin} = 112.55\,\mathrm{d}$ with $\mathrm{RMS} = 7.43\,\mathrm{d}$. Incorporating quadratic orbital decay with 500-sample residual bootstrap uncertainties recovers:
+\begin{equation}
+    P_0 = 115.96 \pm 0.77\,\mathrm{d}, \quad \dot{P} = -0.00312 \pm 0.00066,
+\end{equation}
+reducing residuals to $\mathrm{RMS} = 5.08\,\mathrm{d}$ ($\sigma_{\rm jitter}/P_0 = 0.0438 \pm 0.0098$ in optical, compared to multiwavelength UV/X-ray/TESS $\dot{P} = -0.0026$ and $\sigma/P_0 = 0.019$ reported by \citealt{payne2021}).
+
+\begin{table}[t]
+\centering
+\caption{Astrophysical Benchmark Transients in \texttt{targets\_master\_catalog.csv} and \texttt{qpe\_jitter\_priors.csv}.}
+\label{tab:targets}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}llccc@{}}
+\toprule
+Target & Class & Period & $\dot{P}$ & $\sigma/P_0$ \\
+\midrule
+ASASSN-14ko (This work, opt.) & Repeating pTDE & $115.96\,\mathrm{d}$ & $-0.00312$ & $0.0438$ \\
+ASASSN-14ko \citep{payne2021} & Repeating pTDE & $115.2\,\mathrm{d}$ & $-0.0026$ & $0.019$ \\
+eRO-QPE2 \citep{arcodia2021} & Clockwork QPE & $2.45\,\mathrm{h}$ & $0.0$ & $0.016$ \\
+eRO-QPE1 \citep{chakraborty2024} & Chaotic QPE & $18.5\,\mathrm{h}$ & $0.0$ & $0.178$ \\
+AT2020vdq \citep{somalwar2023} & Repeating pTDE & $947\,\mathrm{d}$ & --- & $\sim 0.05$ \\
+AT2022dbl \citep{arcavi2024} & Repeating pTDE & $700\,\mathrm{d}$ & --- & $\sim 0.04$ \\
+AT2024tvd \citep{yao2025} & Off-nuclear TDE & --- & --- & --- \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\columnwidth]{../figures/fig6_asassn14ko_validation.png}
+    \caption{Benchmark validation on 895 ASAS-SN epochs of ASASSN-14ko: optical light curve, Lomb--Scargle peak ($111.95\,\mathrm{d}$), downward parabolic $O-C$ curvature ($\dot{P} = -0.00312$), and phase-folded profile.}
+    \label{fig:14ko}
+\end{figure}
+
+\subsection{Continuous 1PN Relativistic Orbit and Blind GP Comparison}
+In Experiment 11, we replace heuristic jitter with a continuous 1PN Schwarzschild N-body integration using \texttt{REBOUND} (\texttt{IAS15}; \citealt{rein2015}) and \texttt{REBOUNDx} \texttt{gr\_potential} \citep{tamayo2020} for $M_{\rm BH} = 10^7 M_\odot$, $P_0 = 115.2\,\mathrm{d}$, $\beta = r_t/r_p = 0.90$ ($e = 0.9888$), extracting tidal energy fraction $\Delta E/E = 0.00208$ at each periapsis passage (Figure~\ref{fig:rebound}). The simulation exhibits relativistic periastron precession $\Delta\omega = \mathbf{60.64^\circ\,\mathrm{orbit^{-1}}}$ (setting the stream self-intersection radius $r_{\rm si} = 22.79\,\mathrm{AU}$; \citealt{dai2015,bonnerot2020}) and exact orbital period contraction $\dot{P}_{\rm peri} = \mathbf{-0.00311}$ (theoretical $-0.00312$; flare-measured $-0.00366$).
+
+Sampling the resulting physical light curve under ZTF seasonal cadence, we benchmark \textbf{blind} \texttt{celerite2} \citep{foreman2017} \texttt{SHOTerm} Gaussian Process regression (initialized via coarse log-likelihood scan over $[40, 260]\,\mathrm{d}$ with no ground-truth leakage). Notably, the stationary GP converges to the search floor $\hat{P}_{\rm GP} = 40.0\,\mathrm{d}$ ($65.28\%$ error), whereas Lomb--Scargle recovers $\hat{P}_{\rm LS} = 111.49\,\mathrm{d}$ ($3.22\%$ error). Because impulsive TDE flares ($t_{\rm rise}=3\,\mathrm{d}, t_{\rm decay}=16\,\mathrm{d}$) exhibit narrow autocorrelation width compared to their $115\,\mathrm{d}$ duty cycle, blind stationary quasi-periodic GP kernels fit the individual flare pulse timescale rather than the orbital recurrence period unless pulse-shape priors or explicit periodic impulse models are used.
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\columnwidth]{../figures/fig12_1pn_rebound_and_gp.png}
+    \caption{Continuous 1PN Schwarzschild rosette orbit (A), monotonic periapsis period contraction $\dot{P}=-0.00311$ (B), and blind \texttt{celerite2} GP fit versus Lomb--Scargle (C, D).}
+    \label{fig:rebound}
+\end{figure}
+
+\section{Machine Learning Period Trustworthiness Filter}
+Experiment 06 addresses the operational broker classification task: \emph{given a light curve and candidate period $\hat{P}$, is it physically reliable ($D_{\rm reliable}=1$)?} We synthesize 1,200 light curves (600 periodic, 300 DRW, 300 Poisson bursts) with \textbf{matched} ZTF cadence, dropout ($0.10$--$0.40$), seasonal-gap probability, and photometric noise ($0.05$--$0.12$) across all three classes to eliminate confounder leakage. Twelve scale-invariant diagnostic features are extracted: \texttt{log\_fap}, \texttt{ls\_power}, \texttt{power\_to\_mean}, \texttt{second\_peak\_ratio}, \texttt{harmonic\_ratio}, \texttt{window\_power\_at\_peak}, \texttt{peaks\_per\_cycle}, \texttt{phase\_dispersion}, \texttt{flux\_skewness}, \texttt{duty\_cycle}, \texttt{peak\_rayleigh\_r}, and \texttt{spectral\_concentration}.
+
+\begin{table}[t]
+\centering
+\caption{ML Period Trustworthiness Classifier Performance ($N=1200$ matched dataset; 401 reliable positives).}
+\label{tab:ml}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Model / Evaluation Regime & Test AUC & Test AP & Brier & 5-Fold CV AUC \\
+\midrule
+Random Forest (All 12) & $0.9045$ & $0.8366$ & $0.1274$ & $0.9043 \pm 0.0178$ \\
+Gradient Boosting (All 12) & $0.8994$ & $0.8313$ & $0.1219$ & $0.9009 \pm 0.0181$ \\
+Logistic Regression (All 12) & $0.9004$ & $0.8306$ & $0.1357$ & $0.8931 \pm 0.0188$ \\
+\midrule
+RF on Broker $\mathrm{FAP}<0.01$ ($N=279$) & $0.8953$ & $0.8375$ & --- & --- \\
+RF No-FAP Ablation (11 features) & $0.9074$ & $0.8427$ & --- & $0.8997$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+As shown in Table~\ref{tab:ml} and Figure~\ref{fig:ml}, Random Forest achieves $\mathrm{ROC\text{-}AUC} = \mathbf{0.9045}$ ($\mathrm{AP} = 0.8366$; 5-fold CV $\mathrm{AUC} = 0.9043 \pm 0.0178$). Crucially, even when restricted strictly to candidates already passing $\mathrm{FAP} < 0.01$ ($N_{\rm test}=279$, where only $35.84\%$ are truly reliable), the classifier achieves $\mathrm{ROC\text{-}AUC} = \mathbf{0.8953}$ ($\mathrm{AP} = 0.8375$), and removing \texttt{log\_fap} altogether preserves $\mathrm{AUC} = 0.9074$. Permutation importance on the held-out test set identifies \texttt{flux\_skewness} ($0.0640$), \texttt{log\_fap} ($0.0207$), \texttt{duty\_cycle} ($0.0195$), \texttt{peaks\_per\_cycle} ($0.0187$), and \texttt{spectral\_concentration} ($0.0085$) as the dominant discriminators separating coherent impulsive flares from red-noise ridges and aliases.
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\columnwidth]{../figures/fig7_ml_reliability_roc.png}
+    \caption{ROC curves including the broker-flagged $\mathrm{FAP}<0.01$ subset (left), precision--recall curves (center), and unbiased test-set permutation feature importances (right).}
+    \label{fig:ml}
+\end{figure}
+
+\section{Operational Guidelines, Limitations, and Sim-to-Real Calibration}
+For ZTF and Rubin LSST alert brokers, we recommend a four-gate periodicity verification protocol: (1) reject $\mathrm{FAP} < 0.01$ alone without red-noise DRW Monte Carlo calibration; (2) cross-check $\hat{f}$ against $|W(f)|^2$ sidebands $|f_0 \pm f_{\rm yr}|$; (3) compute Rayleigh phase coherence $R$ across individual flare peaks; and (4) apply quadratic $O-C$ ephemeris fitting whenever $\ge 5$ outbursts span $>1.5\,\mathrm{yr}$.
+
+Two important limitations surfaced by our benchmark merit emphasis. First, when the synthetic-trained Random Forest is evaluated zero-shot on real 6.1-year ASASSN-14ko photometry, it outputs a conservative trust score of $P(\mathrm{reliable}) = 0.2663$ despite ASASSN-14ko having $\mathrm{FAP} = 1.52\times 10^{-53}$ and $R = 0.899$. This \emph{sim-to-real domain shift} arises because real ASAS-SN photometry exhibits heteroscedastic $V/g$ scatter, a quiescent host-galaxy baseline, and a $2210\,\mathrm{d}$ multi-band cadence yielding higher \texttt{peaks\_per\_cycle} ($1.97$ vs.\ $1.4$) and lower \texttt{flux\_skewness} ($1.04$ vs.\ $1.75$) than 1,000-day single-band training simulations. Second, stationary quasi-periodic GP kernels without explicit impulse shapes preferentially lock onto single-flare decay timescales rather than multi-month orbital recurrence. Training domain-randomized classifiers over multi-year baselines, quiescent host baselines, and real survey noise curves will close this sim-to-real gap.
+
+\section{Conclusion and Open-Source Availability}
+Statistical significance is fundamentally distinct from physical period recovery in irregular astrophysical transients. Across 11 deterministic experiments, we demonstrate that naive FAP thresholds fail on $>91\%$ of red-noise/Poisson nulls, accumulating jitter destroys phase coherence while keeping $R_{\rm sig} \approx 100\%$, and seasonal gaps causally induce 1-year window aliases. All Python simulation code, unit tests, LaTeX sources, and the interactive WebGL/Three.js 3D observatory and research blog are publicly available under the MIT License at \href{https://github.com/gsthong/periodicity-robustness}{github.com/gsthong/periodicity-robustness}.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}
