@@ -1,171 +1,137 @@
-# Time-Series Periodicity Robustness Benchmark
+# `periodicity-robustness` v2.0
 
-[![Python](https://img.shields.io/badge/Python-3.11%20%7C%203.14-blue?logo=python)](https://python.org)
-[![Scikit-Learn](https://img.shields.io/badge/scikit--learn-1.9-orange?logo=scikit-learn)](https://scikit-learn.org)
-[![Astropy](https://img.shields.io/badge/Astropy-8.x-orange?logo=astropy)](https://astropy.org)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![CI](https://github.com/gsthong/periodicity-robustness/actions/workflows/ci.yml/badge.svg)](https://github.com/gsthong/periodicity-robustness/actions/workflows/ci.yml)
+[![3D Observatory & Blog](https://img.shields.io/badge/Live_3D_Observatory-Three.js_%2B_WebGL-0ea5e9?logo=threedotjs)](https://gsthong.github.io/periodicity-robustness/)
+[![Paper](https://img.shields.io/badge/Paper-LaTeX_%2B_Markdown-b91c1c)](paper/PAPER.md)
+[![Python](https://img.shields.io/badge/Python-3.11%20%7C%203.14-3b82f6?logo=python)](https://python.org)
+[![License: MIT](https://img.shields.io/badge/License-MIT-10b981.svg)](LICENSE)
 
 > **Central Thesis:**
 > $$\boxed{\text{Statistical Periodicity } (R_{\rm sig}) \neq \text{Physical Period Recovery } (R_{\rm reliable})}$$
-> **Core Research Question:** *When can a periodicity detector report statistically significant periodicity while estimating the wrong physical period in irregular transient time series?*
+> **Core Research Question:** *When does an astronomical periodicity detector report high statistical significance ($\mathrm{FAP} < 0.01$) while recovering the wrong physical period in irregular repeating transients?*
 
-Ground-based optical astronomical alert brokers (ZTF, Rubin LSST, Fink, ALeRCE) rely heavily on Fourier-based periodograms like Lomb-Scargle (LS) to flag repeating transients, periodic nuclear flares, and variable stars. This benchmark systematically demonstrates how non-linear timing jitter, period drift, stochastic red noise, and seasonal observation gaps conspire to deceive standard period-finding pipelines.
-
----
-
-## 🔬 Mathematical & Evaluation Framework
-
-We formalize the divergence between statistical significance and true physical period recovery:
-
-* **Statistical Significance Indicator:**
-  $$D_{\rm sig} = \mathbf{1}[\mathrm{FAP} < 0.01]$$
-* **Physical Period Recovery Indicator:**
-  $$D_{\rm correct} = \mathbf{1}\left[ \frac{|\hat P - P_0|}{P_0} < \epsilon \right], \quad (\epsilon = 0.15)$$
-* **Reliable Detection Indicator:**
-  $$D_{\rm reliable} = D_{\rm sig} \times D_{\rm correct}$$
-
-From these indicators, we evaluate three rigorous sample rates across Monte Carlo ensembles with Wilson 95% confidence intervals:
-1. **Significance Rate:** $R_{\rm sig} = P(D_{\rm sig} = 1)$ — how often algorithms claim a detection.
-2. **Period Recovery Rate:** $R_{\rm period} = P(D_{\rm correct} = 1)$ — how often the candidate period matches physical ground truth.
-3. **Reliable Detection Rate:** $R_{\rm reliable} = P(D_{\rm reliable} = 1)$ — how often significance coincides with physical truth.
+**Live Interactive 3D Observatory & Research Monograph:** **[gsthong.github.io/periodicity-robustness](https://gsthong.github.io/periodicity-robustness/)**  
+**Full Research Paper:** [`paper/PAPER.md`](paper/PAPER.md) · [`paper/main.tex`](paper/main.tex) · [`paper/references.bib`](paper/references.bib)
 
 ---
 
-## 📊 Canonical Experimental Results (11 Key Figures & Interactive 3D Artifacts)
+## Overview
 
-All experiments run deterministically and generate publication-quality figures in `figures/`:
+Wide-field optical time-domain alert brokers (ZTF, ALeRCE, Fink, Rubin LSST) rely heavily on Fourier-based periodograms such as Lomb–Scargle (LS) and analytical Baluev False Alarm Probabilities (FAP) to flag repeating partial tidal disruption events (pTDEs), quasi-periodic eruptions (QPEs), and variable nuclei. **`periodicity-robustness`** is a deterministic, open-source 11-experiment benchmark, N-body relativistic validation suite, machine-learning reliability filter, and interactive **Three.js 3D Observatory** demonstrating how non-linear timing jitter, secular orbital decay ($\dot{P}$), stochastic red noise, and seasonal solar-exclusion gaps deceive standard period-finding pipelines.
 
-| Figure / Artifact | Experiment | Key Scientific Finding |
+---
+
+## Mathematical & Evaluation Framework
+
+For any candidate period $\hat{P}$ and analytical Baluev $\mathrm{FAP}$ given ground-truth physical period $P_0$:
+
+* **Statistical Significance Indicator:** $D_{\rm sig} = \mathbf{1}[\mathrm{FAP} < 0.01]$
+* **Physical Period Recovery Indicator:** $D_{\rm correct} = \mathbf{1}\!\left[\frac{|\hat{P} - P_0|}{P_0} < 0.15\right]$
+* **Reliable Detection Indicator:** $D_{\rm reliable} = D_{\rm sig} \times D_{\rm correct}$
+
+All Monte Carlo rates are reported with exact 95% Wilson score confidence intervals and generated via collision-free `numpy.random.SeedSequence` streams.
+
+---
+
+## Recomputed Benchmark Results (12 Canonical Figures)
+
+| Figure | Experiment | Key Quantitative Finding |
 | :--- | :--- | :--- |
-| [**Figure 1**](figures/fig1_period_error_vs_jitter.png) | **Period Error vs. Jitter** | Model B (accumulating random walk jitter) causes period estimation errors to rapidly exceed 15–40%, whereas Model A (non-accumulating phase wobble) remains resilient at moderate noise. |
-| [**Figure 2**](figures/fig2_detection_vs_reliability.png) | **The Core Thesis Plot** | **$R_{\rm sig}$ remains deceptively high (>90%) across all jitter levels**, while true physical recovery $R_{\rm reliable}$ collapses towards 0% once $\sigma/P_0 > 0.18$. |
-| [**Figure 3**](figures/fig3_null_false_alarms.png) | **Null Hypothesis Test** | **The Naive FAP Trap:** Pure AGN Damped Random Walk (DRW) red noise falsely triggers $FAP < 0.01$ in **75.3%** of trials, and Poisson stochastic bursts trigger it in **94.7%**! Applying strict physical criteria suppresses this false alarm rate to 0.67%. |
-| [**Figure 4**](figures/fig4_cadence_ablation.png) | **Cadence & Window Ablation** | Decouples intrinsic timing chaos from telescope seasonal gaps across 5 tiers (Exp A to Exp E). Seasonal Sun-exclusion gaps (~80 d/yr) are responsible for catastrophic harmonic jumps ($P \rightarrow 2P$). |
-| [**Figure 5**](figures/fig5_window_aliasing.png) | **Window Function & 1-Year Alias Trap** | Due to the convolution theorem $P_{\rm obs}(f) = P_{\rm true}(f) * |W(f)|^2$, the 1-year peak $f_{\rm yr} = 1/365.25\text{ d}^{-1}$ generates spurious aliases at $f_0 \pm f_{\rm yr}$ (e.g. +37.7% and -21.5% period errors for $P_0 = 100$ d) that exhibit immense false statistical power. |
-| [**Figure 6**](figures/fig6_asassn14ko_validation.png) | **Real-World Validation (ASASSN-14ko)** | Applied to 895 real ASAS-SN optical epochs over 6.1 years. Fits a downward parabolic $O-C$ ephemeris proving negative period drift $\dot{P} = -0.00312$ (Payne+ 2021 reports $-0.0026$) and residual jitter $\sigma/P_0 = 0.0438$, sitting cleanly in the high-reliability benchmark regime. |
-| [**Figure 7**](figures/fig7_ml_reliability_roc.png) | **ML Period Trustworthiness Classifier** | Trained on 10 diagnostic features (FAP, peak width, harmonic ratio, window power $|W(\hat{f})|^2$, phase dispersion). Achieves **ROC-AUC = 0.932** and **Avg Precision = 0.903**, proving that ML can classify period reliability without prior ground-truth labels. |
-| [**Figure 8**](figures/fig8_failure_map_3d.png) & [**3D HTML**](figures/hero_reliability_surface_3d.html) | **Hero 3D: Failure Map Surface** | Maps the complete parameter volume $(\sigma/P_0, \text{SNR}, N_{\rm bursts}) \rightarrow R_{\rm reliable}$. High SNR cannot rescue periods when timing jitter exceeds $\sigma/P_0 \sim 0.20$. Interactive Plotly surface includes method toggles. |
-| [**Figure 9**](figures/fig9_causal_cadence_comparison.png) | **Causal Observation Ablation** | **Same Physical Emitter, 3 Different Cadences:** Locks an *identical* transient burst sequence $\{t_n\}_{\rm true}$ and observes it under Uniform, Irregular continuous, and Seasonal gap cadences. Conclusively isolates the observation window as the sole driver of alias selection. |
-| [**Figure 10**](figures/fig10_3d_phase_coherence.png) & [**3D HTML**](figures/hero_phase_coherence_3d.html) | **3D Phase Space & Coherence Breakdown** | Trajectory engine in $(x=t/P_0, y=\phi(t), z=\text{flux})$. Shows how accumulating jitter destroys Rayleigh vector strength ($R \rightarrow 0$), which directly triggers the collapse of Fourier period recovery. |
-| [**Figure 11**](figures/fig11_period_drift_phase_diagram.png) | **Secular Period Drift ($\dot{P}$) Phase Diagram** | 2D parameter contour phase diagram quantifying the joint failure boundary of secular orbital decay $\dot{P} = dP/dt$ (e.g. ASASSN-14ko) and stochastic timing jitter $\sigma/P_0$. |
+| [**Fig. 1**](figures/fig1_period_error_vs_jitter.png) | **Period Error vs. Jitter** | Model B (accumulating lognormal intervals) pushes median period error past 15% ($\epsilon$) at $\sigma/P_0 \approx 0.30$, reaching **19.67%** at $\sigma/P_0 = 0.35$. |
+| [**Fig. 2**](figures/fig2_detection_vs_reliability.png) | **Core Thesis Plot** | **$R_{\rm sig}$ stays pinned at 98.33%–100.0%** across all jitter levels, whereas $R_{\rm reliable}$ crosses 50% collapse at **$\sigma/P_0 = 0.294$** and drops to **37.50%** at $\sigma/P_0 = 0.35$. |
+| [**Fig. 3**](figures/fig3_null_false_alarms.png) | **Null Hypothesis Trap** | Across 400 non-periodic nulls, naive $\mathrm{FAP} < 0.01$ falsely triggers on **91.5%** [86.8, 94.6] of DRW AGN curves and **98.5%** [95.7, 99.5] of Poisson bursts. |
+| [**Fig. 4**](figures/fig4_cadence_ablation.png) | **5-Tier Cadence Ablation** | Isolates jitter, 30% weather dropouts, and 80 d/yr solar gaps. Direct peak spacing collapses from 95.83% to **1.67%** under seasonal gaps ($P \to 2P$). |
+| [**Fig. 5**](figures/fig5_window_aliasing.png) | **1-Year Window Aliasing** | Window peak $|W(f_{\rm yr})|^2 = 0.0905$ at $f_{\rm yr}=1/365.25\text{ d}^{-1}$ produces aliases at **137.70 d** (+37.7%) and **78.51 d** (−21.5%) for $P_0=100\text{ d}$. |
+| [**Fig. 6**](figures/fig6_asassn14ko_validation.png) | **ASASSN-14ko Real Data** | 895 ASAS-SN $V/g$ epochs (6.05 yr, 19 flares): quadratic ephemeris yields $P_0 = 115.96 \pm 0.77\text{ d}$, $\dot{P} = \mathbf{-0.00312 \pm 0.00066}$, optical $\sigma/P_0 = \mathbf{0.0438 \pm 0.0098}$. |
+| [**Fig. 7**](figures/fig7_ml_reliability_roc.png) | **ML Trustworthiness Filter** | Trained on 1,200 matched light curves: **RF 5-fold CV AUC = 0.9043**, **Test AUC = 0.9045**, and **AUC = 0.8953** even restricted to broker-flagged $\mathrm{FAP}<0.01$ alerts. |
+| [**Fig. 8**](figures/fig8_failure_map_3d.png) | **3D Failure Landscape** | 4,200 runs over $(\sigma/P_0, \mathrm{SNR}, N_{\rm bursts})$. Even at $\mathrm{SNR}=25$, $R_{\rm reliable}$ drops to **54.29%** at $\sigma/P_0=0.35$ while $R_{\rm sig}=100\%$. |
+| [**Fig. 9**](figures/fig9_causal_cadence_comparison.png) | **Causal Observation Ablation** | Identical burst train ($P_0=140\text{ d}$) yields $\hat{P}=143.5\text{ d}$ (2.5% err) under uniform cadence vs **187.57 d (33.98% err, $\mathrm{FAP}=4.1\times 10^{-3}$)** under ZTF solar gaps. |
+| [**Fig. 10**](figures/fig10_3d_phase_coherence.png) | **3D Phase Decoherence** | Rayleigh vector strength $R$ drops from **1.000** (clockwork) to **0.261** (Model B random walk), geometrically explaining Fourier breakdown. |
+| [**Fig. 11**](figures/fig11_period_drift_phase_diagram.png) | **Secular Drift Phase Diagram** | 4,095 simulations mapping the joint $(\sigma/P_0, \dot{P})$ 50% recovery boundary across $\dot{P} \in [-0.012, +0.012]$. |
+| [**Fig. 12**](figures/fig12_1pn_rebound_and_gp.png) | **1PN `REBOUNDx` & Blind GP** | Continuous IAS15 1PN orbit yields $\Delta\omega = \mathbf{60.64^\circ/\text{orbit}}$ and $\dot{P}_{\rm peri} = \mathbf{-0.00311}$; blind stationary `SHOTerm` GP locks on pulse width ($40.0\text{ d}$) while LS gets $111.49\text{ d}$. |
 
 ---
 
-## 📁 Repository Structure
+## Interactive 3D Three.js Observatory & Research Blog (`web/`)
 
-```text
-periodicity-robustness/
-├── configs/
-│   ├── baseline.yaml            # Single-run canonical configuration
-│   ├── jitter_ablation.yaml     # Model A vs Model B sweep config
-│   └── cadence_ablation.yaml    # 5-tier survey gap ablation config
-├── src/
-│   ├── simulator.py             # Config-driven time-series & light curve generator
-│   ├── cadence.py               # Uniform, ZTF-like, and window function engine
-│   ├── period_search.py         # Lomb-Scargle, peak detection, feature extractor
-│   ├── metrics.py               # D_sig, D_correct, D_reliable, Wilson 95% CI
-│   ├── null_models.py           # Damped Random Walk (AGN red noise) & Poisson flares
-│   ├── reliability_model.py     # Supervised ML period trustworthiness classifier
-│   ├── phase_space.py           # Phase folding, Rayleigh vector strength, 3D engine
-│   ├── rebound_orbit.py         # [Extension] Relativistic 1PN orbit simulation
-│   └── gp_period.py             # [Extension] celerite2 quasi-periodic GP regression
-├── experiments/
-│   ├── 01_null_test.py          # Null hypothesis false positive benchmark
-│   ├── 02_jitter_ablation.py    # Timing jitter ablation (Figures 1 & 2)
-│   ├── 03_cadence_ablation.py   # Survey window gap ablation (Figure 4)
-│   ├── 04_window_aliasing.py    # 1-year seasonal alias trap (Figure 5)
-│   ├── 05_real_data_asassn14ko.py # Real data validation on ASASSN-14ko (Figure 6)
-│   ├── 06_ml_reliability_benchmark.py # ML reliability classifier (Figure 7)
-│   ├── 07_failure_map_3d.py     # 3D parameter surface & interactive HTML (Figure 8)
-│   ├── 08_causal_cadence_experiment.py # Same source, 3 observations (Figure 9)
-│   ├── 09_phase_coherence_3d.py # 3D phase-time-flux geometry (Figure 10)
-│   └── 10_period_drift_ablation.py # Period drift vs jitter phase diagram (Figure 11)
-├── figures/                     # Canonical publication figures & interactive 3D HTMLs
-├── results/                     # Structured summary.json and metric outputs
-├── app/
-│   └── dashboard.py             # Interactive Streamlit scientific explorer (10 tabs)
-├── run_experiment.py            # Unified CLI entry point
-└── requirements.txt
+The [`web/`](web/) application is a self-contained Vite + Three.js + KaTeX observatory and Distill-style technical blog featuring:
+1. **Hero 3D Relativistic Partial-TDE Observatory:** Custom GLSL Doppler-beamed accretion disk shader, photon ring, tidal radius $r_t$, stream self-intersection radius $r_{\rm si}$, animated 1PN rosette orbit with debris particle stream & shock flashes, and a **real-time browser Lomb–Scargle + Rayleigh HUD**.
+2. **Interactive 3D Failure Map Surface:** Driven by `failure_map_3d.json` with $N \in \{5,8,12\}$ toggles, $R_{\rm sig}$ ghost ceiling overlay, hover raycaster readouts, and astrophysical beacons (`eRO-QPE2`, `ASASSN-14ko`, `eRO-QPE1`).
+3. **Interactive 3D Phase-Time-Flux Helix:** Cylindrical vs. Cartesian unfolding across 4 dynamical regimes (`phase_coherence_3d.json`).
+
+```bash
+cd web
+npm install
+npm run dev     # local dev server
+npm run build   # production static bundle -> web/dist/
 ```
 
 ---
 
-## ⚡ Quickstart & Execution
+## Repository Architecture
 
-### 1. Installation
+```text
+periodicity-robustness/
+├── src/periodicity_bench/       # Installable core Python package (v2.0.0)
+│   ├── seeding.py               # SeedSequence collision-free RNG
+│   ├── simulator.py             # Models A & B, drift, flare profile simulator
+│   ├── cadence.py               # Uniform, ZTF seasonal gap cadence & |W(f)|^2
+│   ├── period_search.py         # Lomb-Scargle, peak spacing, 12-feature extractor
+│   ├── metrics.py               # D_sig, D_correct, D_reliable, Wilson 95% CIs
+│   ├── phase_space.py           # Rayleigh vector strength R & 3D coordinates
+│   ├── null_models.py           # AGN DRW red noise & Poisson burst generators
+│   ├── reliability_model.py     # RF / GBM / LR classifiers + permutation importance
+│   ├── physics.py               # Relativistic TDE & 1PN analytical formulas
+│   ├── rebound_orbit.py         # Continuous IAS15 + REBOUNDx gr_potential integrator
+│   ├── gp_period.py             # Blind multi-start celerite2 SHOTerm GP
+│   ├── real_data.py             # ASASSN-14ko & ALeRCE/ZTF loaders + bootstrap O-C
+│   └── plotting.py              # Shared publication matplotlib styling
+├── experiments/                 # 11 deterministic benchmark scripts (01..11)
+├── tests/                       # Automated unittest suite (13 physics & ML checks)
+├── paper/                       # ApJ/arXiv-ready LaTeX (main.tex), BibTeX & PAPER.md
+├── web/                         # Three.js 3D Observatory + Research Blog (Vite)
+├── app/dashboard.py             # Interactive Streamlit scientific explorer
+├── configs/                     # YAML experiment configurations
+├── data/raw/                    # ASASSN-14ko photometry, ZTF CSVs & target catalogs
+├── figures/                     # 12 publication PNGs + 2 interactive Plotly HTMLs
+└── results/                     # benchmark_summary.json & baseline summary.json
+```
+
+---
+
+## Quickstart (Python Package, Tests & Benchmarks)
+
 ```bash
-git clone https://github.com/your-username/periodicity-robustness.git
+git clone https://github.com/gsthong/periodicity-robustness.git
 cd periodicity-robustness
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-```
+pip install -e . --no-build-isolation --no-deps
 
-### 2. Run Single Experiment via Config
-```bash
-# Run baseline simulation: outputs results/summary.json & results/baseline_run.png
+# 1. Run unit & physics verification tests
+python -m unittest discover -s tests -v
+
+# 2. Run single baseline config
 python run_experiment.py configs/baseline.yaml
-```
 
-### 3. Run the Complete 10-Experiment Benchmark Suite
-```bash
+# 3. Run the complete 11-experiment benchmark suite (also exports web JSONs & figures)
 python run_experiment.py --all
-```
 
-### 4. Launch Interactive Web Dashboard
-```bash
+# 4. Launch the interactive Streamlit explorer
 streamlit run app/dashboard.py
 ```
-Open `http://localhost:8501` to explore the interactive light curve synthesis, window function aliasing tables, 1PN relativistic rosette orbits, real data analysis, and the **Hero 3D Failure Map & Phase Space**.
 
 ---
 
-## 🤖 Machine Learning Period Trustworthiness Classifier
-
-Rather than deploying heavyweight deep learning models prematurely, we address a direct operational challenge in time-domain astronomy:
-
-> **"Given a candidate period $\hat{P}$ flagged with significant $FAP < 0.01$, is it physically trustworthy or an alias/harmonic/noise artifact?"**
-
-### Feature Vector ($X \in \mathbb{R}^{10}$):
-1. `log_fap`: $\log_{10}(\mathrm{FAP})$
-2. `ls_power`: Peak periodogram power
-3. `power_to_mean`: Peak power normalized by mean spectral floor (SNR proxy)
-4. `second_peak_ratio`: Power ratio of 2nd highest peak to 1st peak
-5. `harmonic_ratio`: Power at $2\hat{f}$ relative to $\hat{f}$
-6. `window_power_at_peak`: $|W(\hat{f})|^2$ from the sampling window (detects aliases!)
-7. `n_peaks`: Number of identifiable bursts in time domain
-8. `phase_dispersion`: Phase-folded flux variance
-9. `flux_skewness`: Third standardized moment of photometric flux
-10. `duty_cycle`: Fraction of observations in burst state
-
-### Classifier Performance:
-* **Random Forest Classifier:** **ROC-AUC = 0.932**, **Average Precision = 0.903**
-* **Logistic Regression (Linear Baseline):** ROC-AUC = 0.923, Average Precision = 0.869
-* **Top Predictive Features:** Flux skewness, duty cycle, $\log_{10}(\mathrm{FAP})$, and **spectral window power $|W(\hat{f})|^2$** (which immediately flags aliases coinciding with the 1-year solar gap).
-
----
-
-## 🔭 Astrophysical Ground-Truth: ASASSN-14ko
-
-The framework validates its empirical parameters using **ASASSN-14ko** (ESO 253-G003), a repeating partial tidal disruption event (pTDE) where a $\sim 1 M_\odot$ star on an eccentric orbit ($e \approx 0.988$) around a $\sim 10^7 M_\odot$ supermassive black hole loses its envelope during each periapsis passage:
-* **Empirical Secular Period Decay:** $\dot{P} = -0.00312 \pm 0.0005$ ($\sim 0.36$ days shortened per orbit).
-* **Observed Timing Jitter:** $\sigma_{\rm jitter} \approx 5.08\text{ days} \implies \sigma / P_0 \approx 0.0438$.
-* **Benchmark Position:** Sits safely within the reliable recovery regime ($R_{\rm reliable} > 90\%$), in contrast to chaotic systems like `eRO-QPE1` ($\sigma/P_0 \approx 0.178$) where standard pipelines break down.
-
----
-
-## 📜 Citation & References
+## Citation
 
 ```bibtex
-@software{periodicity_robustness_2026,
-  author = {Your Name},
-  title = {Time-Series Periodicity Robustness Benchmark},
-  year = {2026},
-  url = {https://github.com/your-username/periodicity-robustness}
+@article{thong2026periodicity,
+  author  = {Thong, Gia Sy},
+  title   = {Statistical Significance Is Not Physical Period Recovery: A Deterministic Benchmark, Relativistic Dynamical Validation, and Machine Learning Filter for Irregular Repeating Transients},
+  year    = {2026},
+  url     = {https://github.com/gsthong/periodicity-robustness},
+  note    = {Open-source benchmark v2.0 and interactive 3D Three.js observatory}
 }
 ```
-* Payne, A. V., et al., 2021, *ApJ*, 910, 125 (ASASSN-14ko Gold Standard)
-* Scargle, J. D., 1982, *ApJ*, 263, 835 (Lomb-Scargle Periodogram)
-* Baluev, R. V., 2008, *MNRAS*, 385, 1279 (Analytical FAP Bounds)
-* Kelly, B. C., et al., 2009, *ApJ*, 698, 895 (Damped Random Walk AGN Variability)
-* Yao, Y., et al., 2025, *arXiv:2502.17661* (AT2024tvd Off-nuclear TDE)

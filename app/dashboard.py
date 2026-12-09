@@ -14,14 +14,39 @@ import sys
 ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from simulate import ztf_like_cadence, make_flare_times, simulate_lightcurve
-from detect import (
-    lomb_scargle_detect, find_flare_peaks, peak_based_period, o_minus_c,
-    window_function_periodogram, predict_aliases
-)
-from rebound_orbit import simulate_rebound_precession, compute_orbit_parameters
-from gp_period import fit_gp_period, gp_period_scan
-from spectra import fake_spectrum, fake_spectrum_binary, velocity_time_series
+from periodicity_bench.cadence import ztf_cadence, window_function, predict_aliases as _predict_aliases_list
+from periodicity_bench.simulator import generate_burst_times, flare_lightcurve_profile
+from periodicity_bench.period_search import run_lomb_scargle, run_peak_interval
+from periodicity_bench.rebound_orbit import simulate_rebound_precession, compute_orbit_parameters
+from periodicity_bench.gp_period import fit_gp_period, gp_period_scan
+from periodicity_bench.spectra import fake_spectrum, fake_spectrum_binary, velocity_time_series
+
+
+def o_minus_c(peak_times: np.ndarray, period: float):
+    if len(peak_times) < 2 or not np.isfinite(period) or period <= 0:
+        return np.array([]), np.array([])
+    epochs = np.round((peak_times - peak_times[0]) / period)
+    calc = peak_times[0] + epochs * period
+    return epochs, peak_times - calc
+
+
+def predict_aliases(t_obs: np.ndarray, true_period: float, f_min: float = 1e-4, f_max: float = 0.035, n_freqs: int = 3500):
+    freqs, p_win = window_function(t_obs, f_min=f_min, f_max=f_max, n_freqs=n_freqs)
+    f0 = 1.0 / true_period
+    f_yr = 1.0 / 365.25
+    raw_aliases = _predict_aliases_list(true_period, f_window=f_yr, max_order=2)
+    aliases = [
+        {
+            "formula": a["label"],
+            "m": a["order"],
+            "sign": "-" if "-" in a["label"] else "+",
+            "freq_alias": a["freq"],
+            "period_alias": a["period_days"],
+            "error_fraction": abs(a["relative_error_pct"]) / 100.0,
+        }
+        for a in raw_aliases
+    ]
+    return {"freqs": freqs, "window_power": p_win, "f_true": f0, "f_yr": f_yr, "aliases": aliases}
 
 # ---------------------------------------------------------------------------
 # Page config
@@ -129,9 +154,11 @@ def gen(T0, jitter, drift, n_flares, noise, seed):
     rc  = np.random.default_rng(seed)
     rf  = np.random.default_rng(seed + 1)
     rl  = np.random.default_rng(seed + 2)
-    t   = ztf_like_cadence(duration=dur, rng=rc)
-    ft  = make_flare_times(T0, n_flares, jitter, drift=drift * 1e-3, rng=rf)
-    fl, fe = simulate_lightcurve(t, ft, noise_sigma=noise, rng=rl)
+    t   = ztf_cadence(duration=dur, rng=rc)
+    ft  = generate_burst_times(T0, n_flares, jitter_sigma=jitter, period_drift=drift * 1e-3, rng=rf)
+    amps = np.exp(rl.normal(0.0, 0.15, len(ft)))
+    fl = flare_lightcurve_profile(t, ft, amplitudes=amps) + rl.normal(0.0, noise, len(t))
+    fe = np.full_like(t, noise)
     return t, fl, fe, ft
 
 t_obs, flux, flux_e, ft = gen(T0, jitter, drift, n_flares, noise, seed)
@@ -140,9 +167,10 @@ t_obs, flux, flux_e, ft = gen(T0, jitter, drift, n_flares, noise, seed)
 def detect(tb, fb, pmin, pmax, prom):
     t  = np.frombuffer(tb, dtype=np.float64)
     f  = np.frombuffer(fb, dtype=np.float64)
-    ls = lomb_scargle_detect(t, f, p_min=pmin, p_max=pmax, fap_method="baluev")
-    pk = find_flare_peaks(t, f, prominence=prom)
-    Pp, Ps = peak_based_period(pk)
+    ls = run_lomb_scargle(t, f, p_min=pmin, p_max=pmax, fap_method="baluev")
+    pk_res = run_peak_interval(t, f, prominence=prom)
+    pk = pk_res["peak_times"]
+    Pp, Ps = pk_res["period_median"], pk_res["period_std"]
     return ls, pk, Pp, Ps
 
 ls_res, peaks, P_pk, P_std = detect(
@@ -516,7 +544,7 @@ with tab_gp:
 
     if st.button("Chạy celerite2 Gaussian Process Optimization", key="btn_run_gp"):
         with st.spinner("Đang tối ưu hoá Marginal Log-Likelihood qua celerite2 L-BFGS-B..."):
-            gp_fit = fit_gp_period(t_obs, flux, flux_e, p_init=float(T0))
+            gp_fit = fit_gp_period(t_obs, flux, flux_e, p_bounds=(max(20.0, T0 * 0.3), max(300.0, T0 * 2.5)))
             st.session_state["gp_fit"] = gp_fit
 
     if "gp_fit" in st.session_state:
