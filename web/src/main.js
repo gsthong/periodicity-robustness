@@ -2,7 +2,7 @@ import "./styles.css";
 import { BlackHoleObservatory } from "./scenes/blackHoleObservatory.js";
 import { FailureLandscape3D } from "./scenes/failureLandscape3d.js";
 import { PhaseCoherence3D } from "./scenes/phaseCoherence3d.js";
-import { renderKaTeX, populateBlogData } from "./blog.js";
+import { renderKaTeX, setupCitations, populateBlogData } from "./blog.js";
 
 async function fetchJson(path) {
   const res = await fetch(path);
@@ -31,8 +31,8 @@ window.addEventListener("scroll", () => {
 
 async function bootstrap() {
   renderKaTeX();
+  setupCitations();
 
-  // 1. Mount Hero 3D Relativistic Black Hole Observatory immediately
   const heroViewport = document.getElementById("hero-3d-viewport");
   const telemetryCanvas = document.getElementById("hero-telemetry-canvas");
   if (heroViewport && telemetryCanvas) {
@@ -56,7 +56,6 @@ async function bootstrap() {
     observeVisibility(heroViewport, heroObs);
   }
 
-  // 2. Load Benchmark JSON Datasets in parallel
   try {
     const [summary, failure3d, phase3d, mlData, causalData] = await Promise.all([
       fetchJson("./data/benchmark_summary.json"),
@@ -85,11 +84,12 @@ async function bootstrap() {
         regimeBtns: document.querySelectorAll("[data-regime]"),
         modeToggle: document.getElementById("phase-mode-toggle"),
         readoutEl: document.getElementById("phase-readout"),
+        compassCanvas: document.getElementById("phase-compass-canvas"),
       });
       observeVisibility(phaseEl, phaseScene);
     }
   } catch (err) {
-    console.error("Error loading observatory datasets:", err);
+    console.error("Error loading benchmark datasets:", err);
   }
 }
 

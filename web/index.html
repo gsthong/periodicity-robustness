@@ -3,412 +3,510 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Periodicity Robustness Observatory · Statistical Significance vs Physical Period Recovery</title>
-  <meta name="description" content="Interactive Three.js 3D Relativistic Partial-TDE Observatory and Open-Source Research Monograph demonstrating why Lomb-Scargle FAP fails on irregular astrophysical transients." />
+  <title>Statistical Significance Is Not Physical Period Recovery</title>
+  <meta name="description" content="An interactive benchmark, 1PN relativistic dynamical validation, and machine learning study of periodicity detection reliability in irregular astrophysical transients." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet" />
 </head>
 <body>
   <div id="scroll-progress"></div>
 
-  <header class="topbar">
-    <div class="topbar-inner">
-      <a href="#top" class="brand">
-        <span class="brand-dot"></span>
-        <span>periodicity-robustness <span style="color:#64748b;font-weight:400;">v2.0</span></span>
-      </a>
-      <nav class="nav-links">
-        <a href="#observatory">3D Observatory</a>
-        <a href="#null-trap">Null Trap</a>
-        <a href="#aliasing">Causal Aliasing</a>
-        <a href="#landscape-3d">3D Failure Map</a>
-        <a href="#phase-3d">Phase Helix</a>
-        <a href="#asassn14ko">ASASSN-14ko &amp; 1PN</a>
-        <a href="#ml-filter">ML Filter</a>
-        <a href="#gallery">Figures</a>
-        <a class="nav-pill" href="https://github.com/gsthong/periodicity-robustness" target="_blank" rel="noopener">GitHub Repo</a>
+  <!-- Minimal Journal Masthead -->
+  <header class="pub-header">
+    <div class="pub-header-inner">
+      <a href="#top" class="pub-brand">Time-Domain Astrophysics Monograph</a>
+      <nav class="pub-nav">
+        <a href="#sec-intro">Article</a>
+        <a href="#sec-aliasing">Causal Aliasing</a>
+        <a href="#sec-3d">3D Diagnostics</a>
+        <a href="#sec-realdata">ASASSN-14ko</a>
+        <a href="#sec-ml">ML Filter</a>
+        <a href="#appendix">References</a>
+        <a href="https://github.com/gsthong/periodicity-robustness" target="_blank" rel="noopener">GitHub</a>
       </nav>
     </div>
   </header>
 
-  <main id="top">
-    <!-- HERO 3D OBSERVATORY -->
-    <section id="observatory" class="hero container">
-      <div class="hero-header">
-        <div class="eyebrow">Interactive 3D Relativistic TDE Observatory &amp; Research Monograph</div>
-        <h1 class="hero-title">Statistical Significance Is Not Physical Period Recovery</h1>
-        <p class="hero-subtitle">
-          Why ground-based alert brokers (ZTF, ALeRCE, Fink, Rubin LSST) report high-confidence periodicity on red-noise AGN, chaotic QPEs, and 1-year window aliases — and how relativistic mechanics, Rayleigh phase coherence, and machine learning separate real orbital clocks from mirages.
-        </p>
-        <div class="thesis-banner">
-          <span data-tex="\text{Statistical Periodicity } (R_{\rm sig}) \;\neq\; \text{Physical Period Recovery } (R_{\rm reliable})"></span>
-        </div>
+  <!-- Title Block (Distill.pub proportions) -->
+  <header id="top" class="d-title base-grid">
+    <h1>Statistical Significance Is Not Physical Period Recovery</h1>
+    <p class="lead">
+      A deterministic benchmark, 1PN relativistic dynamical validation, and machine-learning filter explaining why Lomb–Scargle periodograms report false periodicity in irregular repeating transients.
+    </p>
+  </header>
+
+  <!-- Byline Strip -->
+  <section class="d-byline-container base-grid">
+    <div class="d-byline">
+      <div>
+        <h3>Author</h3>
+        <p><a href="https://github.com/gsthong" target="_blank" rel="noopener">Gia Sy Thong</a> (<code>gsthong</code>)</p>
       </div>
+      <div>
+        <h3>Code &amp; Benchmarks</h3>
+        <p><a href="https://github.com/gsthong/periodicity-robustness" target="_blank" rel="noopener">periodicity-robustness v2.0</a></p>
+      </div>
+      <div>
+        <h3>Published</h3>
+        <p>December 9, 2026</p>
+      </div>
+      <div>
+        <h3>Manuscript</h3>
+        <p><a href="https://github.com/gsthong/periodicity-robustness/blob/main/paper/main.tex" target="_blank" rel="noopener">LaTeX</a> · <a href="https://github.com/gsthong/periodicity-robustness/blob/main/paper/PAPER.md" target="_blank" rel="noopener">Markdown</a></p>
+      </div>
+    </div>
+  </section>
 
-      <div class="observatory-shell">
-        <!-- Left: 3D Three.js Relativistic Black Hole + Precessing Partial TDE -->
-        <div class="viewport-wrap" id="hero-3d-viewport">
-          <div class="hud-overlay-top">
-            <div class="hud-chip-group">
-              <button class="hud-btn active" data-view="angle">3D Oblique</button>
-              <button class="hud-btn" data-view="top">Top-Down 1PN Rosette</button>
-              <button class="hud-btn" data-view="edge">Edge-On Doppler Disk</button>
-            </div>
-            <div class="hud-chip-group">
-              <button class="hud-btn" id="ctrl-pause">⏸ Pause</button>
-            </div>
-          </div>
+  <!-- Main Distill Article Grid -->
+  <article class="d-article base-grid">
 
-          <div class="hud-overlay-bottom">
-            <div class="hud-legend-box">
-              <div id="hud-orbit-meta">M_BH = 10^7.0 M☉ · Δφ_1PN ≈ 25.8°/orbit · P0 = 115 d</div>
-              <div style="color:#94a3b8;margin-top:2px;">
-                <span style="color:#f43f5e">● r_t (Tidal)</span> ·
-                <span style="color:#f59e0b">● r_si (Stream Shock)</span> ·
-                <span style="color:#38bdf8">● 1PN Star Orbit</span>
-              </div>
-            </div>
-            <div class="hud-legend-box">Drag to orbit · Scroll to zoom</div>
+    <div class="abstract-block">
+      <div class="abstract-label">Abstract</div>
+      Wide-field optical time-domain alert brokers such as ZTF, ALeRCE, Fink, and the Vera C. Rubin Observatory LSST rely heavily on Lomb–Scargle periodograms and Baluev false alarm probability (FAP) bounds to flag repeating nuclear transients, partial tidal disruption events (pTDEs), and quasi-periodic eruptions (QPEs). Across an 11-experiment deterministic benchmark suite, we show that <em>statistical significance</em> (<span data-tex="R_{\rm sig}"></span>) diverges sharply from <em>physical period recovery</em> (<span data-tex="R_{\rm reliable}"></span>): naive <span data-tex="\mathrm{FAP} < 0.01"></span> thresholds falsely trigger on <strong>91.5%</strong> of AGN Damped Random Walk light curves and <strong>98.5%</strong> of stationary Poisson bursts, remain pinned near 100% even as random-walk timing jitter destroys true period recovery past <span data-tex="\sigma/P_0 \approx 0.294"></span>, and fall into 1-year window aliases solely due to seasonal solar gaps.
+    </div>
+
+    <nav class="d-contents" aria-label="Contents">
+      <div class="d-contents-title">Contents</div>
+      <ol>
+        <li><a href="#sec-intro">1. Introduction &amp; Live 1PN Observatory</a></li>
+        <li><a href="#sec-framework">2. Mathematical &amp; Evaluation Framework</a></li>
+        <li><a href="#sec-null">3. The Naive FAP Trap &amp; Jitter Collapse</a></li>
+        <li><a href="#sec-aliasing">4. Cadence Ablation &amp; Causal Aliasing</a></li>
+        <li><a href="#sec-3d">5. 3D Failure Surface &amp; Phase Decoherence</a></li>
+        <li><a href="#sec-realdata">6. ASASSN-14ko &amp; 1PN Relativistic Mechanics</a></li>
+        <li><a href="#sec-ml">7. ML Trustworthiness Filter &amp; Domain Shift</a></li>
+        <li><a href="#sec-protocol">8. Broker Protocol &amp; Complete Figure Index</a></li>
+      </ol>
+    </nav>
+
+    <!-- SECTION 1 -->
+    <h2 id="sec-intro">1. Introduction &amp; The Central Divergence</h2>
+
+    <p>
+      Repeating nuclear transients—exemplified by partial tidal disruption events such as ASASSN-14ko <a class="cite-ref" data-cite="payne2021"></a>, AT2020vdq <a class="cite-ref" data-cite="somalwar2023"></a>, AT2022dbl <a class="cite-ref" data-cite="arcavi2024"></a>, and AT2018fyk <a class="cite-ref" data-cite="wevers2023"></a>, as well as X-ray quasi-periodic eruptions like eRO-QPE1 and eRO-QPE2 <a class="cite-ref" data-cite="arcodia2021,chakraborty2024"></a>—offer a direct observational window into strong-field orbital dynamics around supermassive black holes. Off-nuclear discoveries such as AT2024tvd <a class="cite-ref" data-cite="yao2025"></a> make automated broker triage even more urgent.
+    </p>
+
+    <aside>
+      <span class="sidenote-num">Note 1.</span>
+      Standard Lomb–Scargle False Alarm Probabilities <a class="cite-ref" data-cite="baluev2008,vanderplas2018"></a> test against an uncorrelated white Gaussian noise null hypothesis—an assumption violated simultaneously by red-noise AGN disks, stochastic timing jitter, and seasonal observing windows.
+    </aside>
+
+    <p>
+      When a survey pipeline flags a transient with <span data-tex="\mathrm{FAP} < 0.01"></span>, astronomers often implicitly treat that significance level as evidence that the recovered period <span data-tex="\hat{P}"></span> reflects an underlying orbital clock <span data-tex="P_0"></span>. Below, you can manipulate a live 1PN relativistic partial-TDE simulation coupled directly to an in-browser Lomb–Scargle detector and Rayleigh phase compass to observe how timing jitter, secular period decay, and seasonal solar gaps break that assumption in real time.
+    </p>
+
+    <!-- INTERACTIVE FIGURE 1: Hero 1PN Observatory + Paper-White Live Periodogram -->
+    <figure class="fig-plate l-page">
+      <div class="plate-frame">
+        <div class="plate-toolbar">
+          <div class="seg-group" role="group" aria-label="Astrophysical presets">
+            <button class="seg-btn active" data-preset="asassn14ko">ASASSN-14ko</button>
+            <button class="seg-btn" data-preset="clockwork">Clockwork Ideal</button>
+            <button class="seg-btn" data-preset="eroqpe1">eRO-QPE1 (Chaotic)</button>
+            <button class="seg-btn" data-preset="alias">ZTF 1-Year Alias Trap</button>
           </div>
+          <span style="font-family:var(--font-mono);font-size:0.74rem;color:var(--ink-secondary);">
+            Interactive Instrument · Drag 3D orbit or adjust sliders
+          </span>
         </div>
 
-        <!-- Right: Coupled Live Controls + Real-Time Lomb-Scargle & Rayleigh HUD -->
-        <div class="telemetry-panel">
-          <div class="presets-row">
-            <button class="preset-btn active" data-preset="asassn14ko">
-              ASASSN-14ko
-              <small>P₀=115 d, Ṗ=-0.0031, σ/P₀=0.044</small>
-            </button>
-            <button class="preset-btn" data-preset="clockwork">
-              Clockwork Ideal
-              <small>P₀=100 d, σ/P₀=0.00, No Gaps</small>
-            </button>
-            <button class="preset-btn" data-preset="eroqpe1">
-              eRO-QPE1 (Chaotic)
-              <small>High Jitter σ/P₀=0.24</small>
-            </button>
-            <button class="preset-btn" data-preset="alias">
-              ZTF 1-Year Alias Trap
-              <small>P₀=140 d + Solar Gaps</small>
-            </button>
+        <div class="hero-plate-grid">
+          <div class="astro-viewport" id="hero-3d-viewport">
+            <div class="astro-overlay-top">
+              <div class="seg-group">
+                <button class="astro-chip active" data-view="angle">Oblique</button>
+                <button class="astro-chip" data-view="top">Top-Down 1PN</button>
+                <button class="astro-chip" data-view="edge">Edge-On Disk</button>
+              </div>
+              <button class="astro-chip" id="ctrl-pause">⏸ Pause</button>
+            </div>
+            <div class="astro-overlay-bottom">
+              <div class="astro-meta-box" id="hud-orbit-meta">M_BH = 10^7.0 M☉ · Δφ_1PN ≈ 25.8°/orbit</div>
+              <div class="astro-meta-box">r_t (red) · r_si (amber) · star (blue)</div>
+            </div>
           </div>
 
-          <div class="controls-grid">
-            <div class="slider-item">
-              <label>Orbital Period P₀ <span id="val-p0">115 d</span></label>
-              <input id="ctrl-p0" type="range" min="60" max="200" step="1" value="115" />
-            </div>
-            <div class="slider-item">
-              <label>Timing Jitter σ/P₀ <span id="val-jr">0.044</span></label>
-              <input id="ctrl-jr" type="range" min="0" max="0.35" step="0.005" value="0.044" />
-            </div>
-            <div class="slider-item">
-              <label>Secular Decay Ṗ <span id="val-pdot">-0.0031</span></label>
-              <input id="ctrl-pdot" type="range" min="-0.008" max="0.004" step="0.0005" value="-0.0031" />
-            </div>
-            <div class="slider-item">
-              <label>SMBH Mass log₁₀ M <span id="val-mbh">10^7.0 M☉</span></label>
-              <input id="ctrl-mbh" type="range" min="6.0" max="7.8" step="0.1" value="7.0" />
-            </div>
-            <div class="toggle-row">
-              <label style="display:flex;align-items:center;gap:0.45rem;cursor:pointer;">
+          <div class="instrument-panel">
+            <div class="controls-strip">
+              <div class="slider-ctrl">
+                <label>Period P₀ <span id="val-p0">115 d</span></label>
+                <input id="ctrl-p0" type="range" min="60" max="200" step="1" value="115" />
+              </div>
+              <div class="slider-ctrl">
+                <label>Jitter σ/P₀ <span id="val-jr">0.044</span></label>
+                <input id="ctrl-jr" type="range" min="0" max="0.35" step="0.005" value="0.044" />
+              </div>
+              <div class="slider-ctrl">
+                <label>Drift Ṗ <span id="val-pdot">-0.0031</span></label>
+                <input id="ctrl-pdot" type="range" min="-0.008" max="0.004" step="0.0005" value="-0.0031" />
+              </div>
+              <div class="slider-ctrl">
+                <label>log₁₀ M_BH <span id="val-mbh">10^7.0 M☉</span></label>
+                <input id="ctrl-mbh" type="range" min="6.0" max="7.8" step="0.1" value="7.0" />
+              </div>
+              <label class="controls-check">
                 <input id="ctrl-gaps" type="checkbox" checked />
-                Enable ZTF 80-day Seasonal Solar Gaps &amp; 28% Weather Dropout
+                Include ZTF 80-day seasonal solar gaps &amp; 28% weather dropout
               </label>
             </div>
-          </div>
 
-          <div id="hero-verdict-card" class="verdict-card verdict-ok">
-            <span>Initializing live spectral engine...</span>
-          </div>
-
-          <div style="font-family:var(--font-mono);font-size:0.74rem;color:#94a3b8;" id="hero-telemetry-readout">
-            Computing real-time Lomb–Scargle periodogram...
-          </div>
-
-          <canvas id="hero-telemetry-canvas" class="telemetry-canvas"></canvas>
-        </div>
-      </div>
-
-      <!-- KPI Strip populated from benchmark_summary.json -->
-      <div class="kpi-grid">
-        <div class="kpi-card warn">
-          <div class="kpi-value" id="kpi-null-val">91.5% – 98.5%</div>
-          <div class="kpi-label">Naive FAP False Alarm Rate</div>
-          <div class="kpi-sub">DRW red noise &amp; Poisson bursts falsely pass FAP &lt; 0.01</div>
-        </div>
-        <div class="kpi-card gold">
-          <div class="kpi-value" id="kpi-collapse-val">σ/P₀ = 0.294</div>
-          <div class="kpi-label">50% Recovery Collapse Threshold</div>
-          <div class="kpi-sub">While R_sig remains pinned at 98.3%–100.0%</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-value" id="kpi-14ko-val">Ṗ = -0.00312</div>
-          <div class="kpi-label">ASASSN-14ko Secular Decay</div>
-          <div class="kpi-sub">Validated across 895 ASAS-SN epochs &amp; 1PN REBOUNDx</div>
-        </div>
-        <div class="kpi-card good">
-          <div class="kpi-value" id="kpi-ml-val">AUC 0.904</div>
-          <div class="kpi-label">ML Trustworthiness Classifier</div>
-          <div class="kpi-sub">Separates true clocks from red noise &amp; 1-yr aliases</div>
-        </div>
-      </div>
-    </section>
-
-    <!-- SECTION 1: FORMAL FRAMEWORK & NULL TRAP -->
-    <section id="null-trap" class="blog-section container">
-      <div class="prose-col">
-        <div class="section-num">01 · Mathematical Framework &amp; The Naive FAP Trap</div>
-        <h2 class="section-title">Why White-Noise p-Values Fail on Irregular Transients</h2>
-        <p>
-          In time-domain alert brokers, a repeating transient candidate is typically promoted when a Lomb–Scargle periodogram peak exceeds a Baluev false-alarm threshold (<span data-tex="\mathrm{FAP} < 0.01"></span>). Yet statistical significance against white noise measures only whether <em>some</em> temporal variance departs from uncorrelated Gaussian scatter—never whether the inferred period <span data-tex="\hat{P}"></span> matches the underlying orbital clock <span data-tex="P_0"></span>.
-        </p>
-
-        <div class="equation-box">
-          <div data-display="true" data-tex="D_{\rm sig} = \mathbf{1}[\mathrm{FAP} < 0.01], \qquad D_{\rm correct} = \mathbf{1}\!\left[\frac{|\hat{P}-P_0|}{P_0} < 0.15\right], \qquad D_{\rm reliable} = D_{\rm sig} \times D_{\rm correct}."></div>
-        </div>
-
-        <p>
-          To test this distinction cleanly, <strong>Experiment 01</strong> simulates 200 ZTF-cadenced Damped Random Walk (DRW, <span data-tex="P(f)\propto f^{-2}"></span>) AGN light curves and 200 stationary Poisson burst trains containing zero orbital periodicity. Naive <span data-tex="\mathrm{FAP} < 0.01"></span> fires in <strong>91.5%</strong> of DRW curves and <strong>98.5%</strong> of Poisson bursts.
-        </p>
-
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Non-Periodic Null Process (N=200)</th>
-                <th>Naive LS (FAP &lt; 0.01)</th>
-                <th>Strict LS (D_reliable)</th>
-                <th>Peak Spacing (≥3 peaks)</th>
-              </tr>
-            </thead>
-            <tbody id="table-null-body">
-              <tr><td colspan="4">Loading benchmark_summary.json...</td></tr>
-            </tbody>
-          </table>
-        </div>
-
-        <div class="figure-feature">
-          <img src="./figures/fig2_detection_vs_reliability.png" alt="Figure 2: R_sig vs R_reliable Core Thesis Divergence" />
-          <div class="figure-caption">
-            <strong>Figure 2 (The Core Thesis):</strong> Under accumulating random-walk timing jitter (Model B), statistical significance <em>R<sub>sig</sub></em> remains between 98.3% and 100.0%, while true physical period recovery <em>R<sub>reliable</sub></em> collapses past σ/P₀ ≈ 0.294 down to 37.5%.
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- SECTION 2: CAUSAL CADENCE ABLATION & 1-YEAR WINDOW ALIASING -->
-    <section id="aliasing" class="blog-section container">
-      <div class="prose-col">
-        <div class="section-num">02 · Causal Cadence Ablation &amp; Window Aliasing</div>
-        <h2 class="section-title">Same Physical Emitter, Three Telescopes: The 1-Year Alias Trap</h2>
-        <p>
-          Ground-based optical surveys cannot observe targets near solar conjunction, creating an annual ~80-day blind window every 365.25 days. By the convolution theorem, the observed spectrum equals the true orbital spectrum convolved with the window power <span data-tex="|W(f)|^2"></span>:
-        </p>
-        <div class="equation-box">
-          <div data-display="true" data-tex="P_{\rm obs}(f) = P_{\rm true}(f) * |W(f)|^2, \qquad f_{\rm alias} = \left| f_0 \pm m f_{\rm yr} \right|, \quad f_{\rm yr} = \frac{1}{365.25\,\mathrm{d}}."></div>
-        </div>
-        <p>
-          In <strong>Experiment 08</strong>, we lock an <em>identical</em> physical burst sequence (<span data-tex="P_0=140\,\mathrm{d}"></span>, 6 bursts, <span data-tex="\sigma=18\,\mathrm{d}"></span>) and observe it through three sampling windows. Switch between the three regimes below to watch the exact same astrophysical source flip from a 2.25% accurate recovery to a statistically significant (<span data-tex="\mathrm{FAP}=4.1\times 10^{-3}"></span>) <strong>33.98% wrong-period alias trap</strong> solely due to seasonal gaps:
-        </p>
-
-        <div class="lab-shell">
-          <div class="lab-toolbar">
-            <div class="hud-chip-group">
-              <button class="hud-btn" data-causal-idx="0">1. Uniform (dt = 1 d)</button>
-              <button class="hud-btn" data-causal-idx="1">2. Irregular Continuous</button>
-              <button class="hud-btn active" data-causal-idx="2">3. ZTF + Solar Gaps + Dropout</button>
+            <div id="hero-verdict-card" class="verdict-strip verdict-ok">
+              <span>Initializing live spectral engine...</span>
             </div>
-            <div style="font-size:0.82rem;color:#cbd5e1;" id="causal-info">Loading causal cadence data...</div>
+            <div class="telemetry-subline" id="hero-telemetry-readout">
+              Computing Lomb–Scargle periodogram...
+            </div>
+            <canvas id="hero-telemetry-canvas" class="telemetry-canvas"></canvas>
           </div>
-          <canvas id="causal-canvas" style="width:100%;height:220px;background:#040711;border-radius:10px;border:1px solid var(--border-subtle);display:block;"></canvas>
-        </div>
-
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Five-Tier Cadence Ablation (N=120 / tier)</th>
-                <th>LS R_sig</th>
-                <th>LS R_reliable (95% CI)</th>
-                <th>Peak Spacing R_reliable</th>
-              </tr>
-            </thead>
-            <tbody id="table-cadence-body">
-              <tr><td colspan="4">Loading cadence ablation results...</td></tr>
-            </tbody>
-          </table>
         </div>
       </div>
-    </section>
+      <figcaption>
+        <strong>Interactive Figure 1 — Relativistic 1PN Partial-TDE Orbit &amp; Real-Time Periodogram.</strong> Left: Schwarzschild precessing star stripping stellar debris near tidal radius <em>r<sub>t</sub></em> and shocking at stream self-intersection <em>r<sub>si</sub></em>. Right: Live Lomb–Scargle spectrum (blue), true period <em>P<sub>0</sub></em> (green), 1-year window aliases (dashed violet), and Rayleigh phase vector <em>R</em>. Try selecting <em>ZTF 1-Year Alias Trap</em> or dragging jitter past 0.25.
+      </figcaption>
+    </figure>
 
-    <!-- SECTION 3: INTERACTIVE 3D FAILURE LANDSCAPE -->
-    <section id="landscape-3d" class="blog-section container">
-      <div class="prose-col">
-        <div class="section-num">03 · Interactive 3D Parameter Volume (4,200 Simulations)</div>
-        <h2 class="section-title">Why High Signal-to-Noise Cannot Rescue Timing Chaos</h2>
-        <p>
-          Explore the complete 3D failure landscape computed in <strong>Experiment 07</strong> across timing jitter <span data-tex="\sigma/P_0 \in [0, 0.35]"></span>, photometric SNR <span data-tex="[3, 25]"></span>, and burst counts <span data-tex="N \in \{5, 8, 12\}"></span>. Toggle the crimson wireframe ceiling (<em>R<sub>sig</sub></em>) to see the massive false-confidence gap hovering near 100% directly above the collapsing physical recovery cliff.
-        </p>
+    <!-- SECTION 2 -->
+    <h2 id="sec-framework">2. Mathematical &amp; Evaluation Framework</h2>
+
+    <p>
+      Given a candidate period <span data-tex="\hat{P}"></span> and analytical Baluev false alarm probability <span data-tex="\mathrm{FAP}"></span> <a class="cite-ref" data-cite="scargle1982,baluev2008"></a> for a physical clock of ground-truth period <span data-tex="P_0"></span>, we separate statistical significance from physical accuracy through three binary indicators:
+    </p>
+
+    <div class="eq-block">
+      <div class="eq-row">
+        <div data-display="true" data-tex="D_{\rm sig} = \mathbf{1}[\mathrm{FAP} < 0.01], \qquad D_{\rm correct} = \mathbf{1}\!\left[\frac{|\hat{P} - P_0|}{P_0} < 0.15\right], \qquad D_{\rm reliable} = D_{\rm sig} \times D_{\rm correct}."></div>
+        <span class="eq-tag">(1)</span>
       </div>
+    </div>
 
-      <div class="lab-shell">
-        <div class="lab-toolbar">
-          <div class="hud-chip-group" style="align-items:center;">
-            <label style="font-size:0.8rem;color:#cbd5e1;">
-              Bursts:
-              <select id="fail-bursts" class="hud-btn">
+    <aside>
+      <span class="sidenote-num">Note 2.</span>
+      All ensemble rates <span data-tex="R_{\rm sig}, R_{\rm reliable}"></span> are reported with exact 95% Wilson score intervals, and every Monte Carlo sweep uses collision-free <code>numpy.random.SeedSequence</code> streams.
+    </aside>
+
+    <p>
+      We evaluate two distinct physical timing mechanisms anchored at initial burst epoch <span data-tex="t_0 = 30\,\mathrm{d}"></span>:
+    </p>
+    <ul>
+      <li><strong>Model A (Non-Accumulating Phase Wobble):</strong> Flares oscillate around a fixed ephemeris, <span data-tex="t_n = t_0 + n P_0 + \frac{1}{2}\dot{P} P_0 n^2 + \varepsilon_n"></span>, with clipped Gaussian perturbations <span data-tex="|\varepsilon_n| \le 0.45 P_0"></span>.</li>
+      <li><strong>Model B (Accumulating Orbital Random Walk):</strong> Each inter-burst waiting time <span data-tex="\Delta t_k = t_{k+1} - t_k"></span> is drawn from a strictly positive lognormal distribution with mean <span data-tex="\mu_k = \max(0.1 P_0,\, P_0(1 + k\dot{P}))"></span> and standard deviation <span data-tex="\sigma_{\rm jitter}"></span>, so arrival variance grows linearly with orbit count.</li>
+    </ul>
+
+    <p>
+      To measure geometric phase alignment independently of periodogram power, we fold burst times onto <span data-tex="\phi_j = (t_j / P_0) \bmod 1"></span> and compute the circular Rayleigh vector strength:
+    </p>
+
+    <div class="eq-block">
+      <div class="eq-row">
+        <div data-display="true" data-tex="R = \frac{1}{N_{\rm flares}} \left| \sum_{j=1}^{N_{\rm flares}} \exp(2\pi i \phi_j) \right| \in [0, 1]."></div>
+        <span class="eq-tag">(2)</span>
+      </div>
+    </div>
+
+    <!-- SECTION 3 -->
+    <h2 id="sec-null">3. The Naive FAP Trap &amp; Timing Jitter Collapse</h2>
+
+    <p>
+      <strong>Experiment 01</strong> synthesizes 200 ZTF-cadenced Damped Random Walk (DRW, <span data-tex="\tau_{\rm decorr}=150\,\mathrm{d}"></span>) AGN red-noise light curves <a class="cite-ref" data-cite="kelly2009"></a> and 200 stationary Poisson burst trains containing zero orbital clock. Table 1 shows that white-noise <span data-tex="\mathrm{FAP} < 0.01"></span> thresholds falsely trigger in <strong>91.5%</strong> of DRW curves and <strong>98.5%</strong> of Poisson bursts.
+    </p>
+
+    <div class="table-figure">
+      <div class="table-caption">
+        <strong>Table 1.</strong> Empirical False Alarm Rates on 400 non-periodic null light curves (95% Wilson confidence intervals).
+      </div>
+      <div class="table-scroll">
+        <table class="booktabs">
+          <thead>
+            <tr>
+              <th>Non-Periodic Null Process (N = 200 each)</th>
+              <th class="num">Naive LS (FAP &lt; 0.01)</th>
+              <th class="num">Strict LS (D_reliable)</th>
+              <th class="num">Peak Spacing (≥ 3 peaks)</th>
+            </tr>
+          </thead>
+          <tbody id="table-null-body">
+            <tr><td colspan="4">Loading benchmark_summary.json...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <p>
+      When an actual periodic emitter is present (<strong>Experiment 02</strong>, 120 realizations per jitter step), Model B timing chaos drives the core thesis divergence shown in Figures 2 and 3. Statistical significance <span data-tex="R_{\rm sig}"></span> remains saturated between <strong>98.33% and 100.0%</strong> across the entire sweep <span data-tex="\sigma_{\rm jitter}/P_0 \in [0, 0.35]"></span>, while physical period recovery <span data-tex="R_{\rm reliable}"></span> crosses the 50% collapse threshold at <span data-tex="\sigma/P_0 = \mathbf{0.294}"></span> and drops to <strong>37.50%</strong> at <span data-tex="\sigma/P_0 = 0.35"></span>.
+    </p>
+
+    <figure class="fig-plate l-page">
+      <div class="two-up">
+        <div>
+          <img src="./figures/fig1_period_error_vs_jitter.png" alt="Figure 2A: Period Estimation Error vs Timing Jitter" />
+        </div>
+        <div>
+          <img src="./figures/fig2_detection_vs_reliability.png" alt="Figure 2B: Statistical Significance vs Physical Period Recovery" />
+        </div>
+      </div>
+      <figcaption>
+        <strong>Figures 2 &amp; 3 — Period Error and The Core Thesis Divergence.</strong> Left: Median relative error (16th–84th percentile bands) crosses the 15% recovery threshold under accumulating jitter. Right: <em>R<sub>sig</sub></em> remains near 100% across all jitter levels while physical recovery <em>R<sub>reliable</sub></em> collapses; vertical dashed lines locate eRO-QPE2 (0.016), optical ASASSN-14ko (0.044), and chaotic eRO-QPE1 (0.178).
+      </figcaption>
+    </figure>
+
+    <!-- SECTION 4 -->
+    <h2 id="sec-aliasing">4. Cadence Ablation, 1-Year Window Aliasing &amp; Causal Isolation</h2>
+
+    <p>
+      Ground-based optical surveys suffer ~80-day annual Sun-exclusion gaps. By the convolution theorem, the observed spectrum equals the true spectrum convolved with the sampling window power <span data-tex="|W(f)|^2"></span>:
+    </p>
+
+    <div class="eq-block">
+      <div class="eq-row">
+        <div data-display="true" data-tex="P_{\rm obs}(f) = P_{\rm true}(f) * |W(f)|^2, \qquad f_{\rm alias} = |f_0 \pm m f_{\rm yr}|, \quad f_{\rm yr} = \frac{1}{365.25\,\mathrm{d}}."></div>
+        <span class="eq-tag">(3)</span>
+      </div>
+    </div>
+
+    <aside>
+      <span class="sidenote-num">Note 3.</span>
+      In Experiment 04, ZTF-like seasonal gaps yield <span data-tex="|W(f_{\rm yr})|^2 = 0.0905"></span>, placing first-order aliases for a <span data-tex="100\,\mathrm{d}"></span> orbit at <span data-tex="137.70\,\mathrm{d}"></span> (+37.7%) and <span data-tex="78.51\,\mathrm{d}"></span> (−21.5%).
+    </aside>
+
+    <p>
+      To prove causality without statistical confounding, <strong>Experiment 08</strong> locks one <em>identical</em> physical burst sequence (<span data-tex="P_0 = 140\,\mathrm{d}"></span>, 6 bursts, <span data-tex="\sigma = 18\,\mathrm{d}"></span>) and observes it through three telescopes. Toggle between the three regimes below: the exact same emitter shifts from a 2.25% accurate recovery under continuous cadence to a high-significance (<span data-tex="\mathrm{FAP} = 4.10 \times 10^{-3}"></span>) <strong>33.98% alias trap</strong> when 80-day solar gaps are introduced.
+    </p>
+
+    <!-- INTERACTIVE FIGURE 4: Causal Cadence Explorer -->
+    <figure class="fig-plate l-body-outset">
+      <div class="plate-frame">
+        <div class="plate-toolbar">
+          <div class="seg-group">
+            <button class="seg-btn" data-causal-idx="0">1. Uniform (dt = 1 d)</button>
+            <button class="seg-btn" data-causal-idx="1">2. Irregular Continuous</button>
+            <button class="seg-btn active" data-causal-idx="2">3. ZTF + Solar Gaps + Dropout</button>
+          </div>
+          <span id="causal-info" style="font-family:var(--font-mono);font-size:0.76rem;">Loading causal cadence data...</span>
+        </div>
+        <canvas id="causal-canvas" style="width:100%;height:230px;display:block;background:#ffffff;"></canvas>
+      </div>
+      <figcaption>
+        <strong>Interactive Figure 4 — Causal Observation Ablation.</strong> Identical underlying burst sequence (amber vertical ticks) sampled under three cadences. Green vertical line marks true <em>P<sub>0</sub></em> = 140 d; switching to Regime 3 activates the seasonal window alias at 187.57 d despite FAP &lt; 0.01.
+      </figcaption>
+    </figure>
+
+    <div class="table-figure">
+      <div class="table-caption">
+        <strong>Table 2.</strong> Five-tier cadence and window ablation (<span data-tex="N = 120"></span> realizations per tier; <span data-tex="\sigma_{\rm jitter} = 15\,\mathrm{d}"></span> where active).
+      </div>
+      <div class="table-scroll">
+        <table class="booktabs">
+          <thead>
+            <tr>
+              <th>Cadence Ablation Tier</th>
+              <th class="num">LS R_sig</th>
+              <th class="num">LS R_reliable [95% CI]</th>
+              <th class="num">Peak Spacing R_reliable</th>
+            </tr>
+          </thead>
+          <tbody id="table-cadence-body">
+            <tr><td colspan="4">Loading cadence ablation results...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- SECTION 5 -->
+    <h2 id="sec-3d">5. 3D Failure Surface, Phase Decoherence &amp; Secular Drift</h2>
+
+    <p>
+      Sweeping 4,200 simulations across timing jitter, photometric signal-to-noise ratio (<span data-tex="\mathrm{SNR} \in [3, 25]"></span>), and burst counts (<span data-tex="N \in \{5, 8, 12\}"></span>) reveals that higher photometric SNR cannot rescue a stochastic clock (<strong>Experiment 07</strong>). At <span data-tex="N=8, \mathrm{SNR}=25"></span>, <span data-tex="R_{\rm reliable}"></span> falls from 100.0% to <strong>54.29%</strong> at <span data-tex="\sigma/P_0 = 0.35"></span> while the significance ceiling <span data-tex="R_{\rm sig}"></span> remains pinned at 100.0%.
+    </p>
+
+    <!-- INTERACTIVE FIGURE 5: Light-Studio 3D Failure Landscape -->
+    <figure class="fig-plate l-page">
+      <div class="plate-frame">
+        <div class="plate-toolbar">
+          <div style="display:flex;gap:0.75rem;align-items:center;flex-wrap:wrap;">
+            <label>
+              Burst Count:
+              <select id="fail-bursts" class="plate-select">
                 <option value="5">N = 5 bursts</option>
                 <option value="8" selected>N = 8 bursts</option>
                 <option value="12">N = 12 bursts</option>
               </select>
             </label>
-            <label style="font-size:0.8rem;color:#cbd5e1;">
-              Detector:
-              <select id="fail-method" class="hud-btn">
+            <label>
+              Method:
+              <select id="fail-method" class="plate-select">
                 <option value="r_reliable_ls" selected>Lomb–Scargle</option>
                 <option value="r_reliable_pk">Peak Spacing</option>
               </select>
             </label>
-            <label style="font-size:0.8rem;color:#cbd5e1;display:flex;align-items:center;gap:0.35rem;cursor:pointer;">
+            <label style="display:inline-flex;align-items:center;gap:0.35rem;cursor:pointer;">
               <input id="fail-ghost" type="checkbox" checked />
-              Show R_sig (FAP&lt;0.01) Ghost Ceiling
+              Show R_sig (FAP &lt; 0.01) ceiling wireframe
             </label>
           </div>
-          <div style="font-family:var(--font-mono);font-size:0.74rem;color:#94a3b8;">
-            <span style="color:#10b981">● eRO-QPE2 (0.016)</span> ·
-            <span style="color:#38bdf8">● ASASSN-14ko (0.044)</span> ·
-            <span style="color:#f59e0b">● eRO-QPE1 (0.178)</span>
+          <span style="font-family:var(--font-mono);font-size:0.73rem;color:var(--ink-secondary);">
+            Pins: eRO-QPE2 (0.016) · ASASSN-14ko (0.044) · eRO-QPE1 (0.178)
+          </span>
+        </div>
+        <div class="studio-viewport" id="failure-3d-viewport">
+          <div class="studio-readout" id="fail-readout">Hover surface to inspect</div>
+        </div>
+      </div>
+      <figcaption>
+        <strong>Interactive Figure 5 — 3D Reliability Failure Surface.</strong> Reliable recovery <em>R<sub>reliable</sub></em> plotted over timing jitter <em>σ/P<sub>0</sub></em> ∈ [0, 0.35] and SNR ∈ [3, 25]. The translucent coral plane marks the 50% threshold; the red wireframe ceiling traces false-confidence <em>R<sub>sig</sub></em>.
+      </figcaption>
+    </figure>
+
+    <p>
+      Geometrically, Fourier detection collapses because accumulating jitter scatters flare arrivals across the entire <span data-tex="[0, 1)"></span> phase circle (<strong>Experiment 09</strong>). Inspecting the phase cylinder below illustrates how clockwork orbits stay aligned along <span data-tex="\phi = \mathrm{const}"></span> (<span data-tex="R=1.00"></span>), secular decay traces a smooth parabolic drift (<span data-tex="R=0.899"></span>), and Model B random-walk jitter diffuses randomly (<span data-tex="R=0.261"></span>).
+    </p>
+
+    <!-- INTERACTIVE FIGURE 6: Light-Studio 3D Phase Cylinder + 2D Rayleigh Compass -->
+    <figure class="fig-plate l-page">
+      <div class="plate-frame">
+        <div class="plate-toolbar">
+          <div class="seg-group">
+            <button class="seg-btn active" data-regime="clockwork">Clockwork (R = 1.00)</button>
+            <button class="seg-btn" data-regime="stationary">Model A Stationary</button>
+            <button class="seg-btn" data-regime="random_walk">Model B Random Walk</button>
+            <button class="seg-btn" data-regime="decay">ASASSN-14ko Decay (Ṗ &lt; 0)</button>
           </div>
+          <button class="seg-btn" style="border:1px solid rgba(0,0,0,0.16);border-radius:3px;" id="phase-mode-toggle">Cartesian Sheet</button>
         </div>
-        <div class="lab-viewport" id="failure-3d-viewport">
-          <div class="lab-readout" id="fail-readout">Hover surface to inspect coordinates</div>
-        </div>
-      </div>
-    </section>
-
-    <!-- SECTION 4: INTERACTIVE 3D PHASE COHERENCE HELIX -->
-    <section id="phase-3d" class="blog-section container">
-      <div class="prose-col">
-        <div class="section-num">04 · Geometric Mechanism: Rayleigh Phase Decoherence</div>
-        <h2 class="section-title">Unfolding Time-Flux Trajectories onto the Phase Cylinder</h2>
-        <p>
-          Why does Lomb–Scargle fail once <span data-tex="\sigma/P_0 > 0.25"></span>? Folding flare arrivals onto <span data-tex="\phi_j = (t_j/P_0)\bmod 1"></span> reveals the geometric mechanism: Model B random-walk jitter causes arrivals to diffuse across the entire unit phase circle, driving the Rayleigh vector strength <span data-tex="R = \frac{1}{N}|\sum e^{2\pi i \phi_j}|"></span> from <span data-tex="1.00"></span> down to <span data-tex="0.26"></span>.
-        </p>
-      </div>
-
-      <div class="lab-shell">
-        <div class="lab-toolbar">
-          <div class="hud-chip-group">
-            <button class="hud-btn active" data-regime="clockwork">Clockwork (R=1.00)</button>
-            <button class="hud-btn" data-regime="stationary">Model A Stationary</button>
-            <button class="hud-btn" data-regime="random_walk">Model B Random Walk</button>
-            <button class="hud-btn" data-regime="decay">ASASSN-14ko Decay (Ṗ&lt;0)</button>
+        <div class="phase-split">
+          <div class="studio-viewport" id="phase-3d-viewport">
+            <div class="studio-readout" id="phase-readout">Loading phase trajectory...</div>
           </div>
-          <button class="hud-btn" id="phase-mode-toggle">Switch to Cartesian Sheet</button>
-        </div>
-        <div class="lab-viewport" id="phase-3d-viewport">
-          <div class="lab-readout" id="phase-readout">Loading phase trajectory...</div>
-        </div>
-      </div>
-    </section>
-
-    <!-- SECTION 5: REAL DATA & 1PN RELATIVISTIC MECHANICS -->
-    <section id="asassn14ko" class="blog-section container">
-      <div class="prose-col">
-        <div class="section-num">05 · Real Data (ASASSN-14ko) &amp; 1PN Relativistic Mechanics</div>
-        <h2 class="section-title">From 895 ASAS-SN Epochs to REBOUNDx Relativistic Orbits</h2>
-        <p>
-          Validating our exact benchmark pipeline on real ASAS-SN photometry of the repeating pTDE <strong>ASASSN-14ko</strong> reproduces its quadratic downward <span data-tex="O-C"></span> curvature (<span data-tex="\dot{P} < 0"></span>), confirming that tidal envelope stripping contracts the orbit each periapsis passage. Our continuous <strong>1PN Schwarzschild N-body integration</strong> (<code>REBOUND</code> + <code>REBOUNDx gr_potential</code>) reproduces both relativistic periastron precession (<span data-tex="\Delta\omega = 60.6^\circ/\mathrm{orbit}"></span>) and orbital contraction (<span data-tex="\dot{P}_{\rm peri} = -0.00311"></span>).
-        </p>
-        <div class="callout-box" id="real-data-readout">Loading ASASSN-14ko &amp; 1PN telemetry...</div>
-
-        <div class="figure-feature">
-          <img src="./figures/fig6_asassn14ko_validation.png" alt="Figure 6: ASASSN-14ko Real Data Validation" />
-          <div class="figure-caption">
-            <strong>Figure 6:</strong> 895 ASAS-SN V/g epochs of ASASSN-14ko over 6.05 years, recovering 19 outbursts, Lomb–Scargle peak 111.95 d, and downward parabolic O–C decay (Ṗ = −0.00312 ± 0.00066).
+          <div class="compass-panel">
+            <canvas id="phase-compass-canvas" style="width:240px;height:240px;display:block;"></canvas>
+            <div style="font-size:0.78rem;color:var(--ink-secondary);text-align:center;margin-top:0.5rem;">
+              Unit-circle phase vectors for individual outbursts (amber) and mean resultant vector <strong>R</strong>.
+            </div>
           </div>
         </div>
       </div>
-    </section>
+      <figcaption>
+        <strong>Interactive Figure 6 — 3D Phase–Time–Flux Cylinder &amp; Rayleigh Compass.</strong> Toggle between cylindrical phase coordinates and unfolded Cartesian sheets across four dynamical regimes.
+      </figcaption>
+    </figure>
 
-    <!-- SECTION 6: ML PERIOD TRUSTWORTHINESS FILTER -->
-    <section id="ml-filter" class="blog-section container">
-      <div class="prose-col">
-        <div class="section-num">06 · Machine Learning Trustworthiness Classifier</div>
-        <h2 class="section-title">Filtering False Alerts Beyond Naive FAP</h2>
-        <p>
-          Across 1,200 cadence- and noise-matched periodic, DRW, and Poisson light curves, our 12-feature Random Forest classifier predicts whether a candidate period is physically reliable (<strong>ROC-AUC = 0.904</strong>, 5-fold CV) without access to ground-truth period labels. Even restricted strictly to broker-flagged alerts (<span data-tex="\mathrm{FAP} < 0.01"></span>, where only 35.8% are physically valid), the classifier maintains <strong>ROC-AUC = 0.895</strong>.
-        </p>
+    <!-- SECTION 6 -->
+    <h2 id="sec-realdata">6. Real-World Validation (ASASSN-14ko) &amp; 1PN Mechanics</h2>
 
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Classifier / Subset</th>
-                <th>Test ROC-AUC</th>
-                <th>Avg Precision</th>
-                <th>Brier Score</th>
-                <th>5-Fold CV AUC</th>
-              </tr>
-            </thead>
-            <tbody id="table-ml-body">
-              <tr><td colspan="5">Loading ML benchmark metrics...</td></tr>
-            </tbody>
-          </table>
+    <p>
+      Applying our exact benchmark pipeline to 895 real ASAS-SN <span data-tex="V"></span>- and <span data-tex="g"></span>-band epochs of the repeating pTDE ASASSN-14ko <a class="cite-ref" data-cite="payne2021"></a> validates both our empirical regime boundaries and secular orbital contraction. <span id="real-data-summary"></span>
+    </p>
+
+    <aside>
+      <span class="sidenote-num">Note 4.</span>
+      In Experiment 11, a blind stationary <code>celerite2</code> <a class="cite-ref" data-cite="foreman2017"></a> <code>SHOTerm</code> Gaussian Process locks onto the single-flare decay width (<code>40.0 d</code> floor, 65.3% error) rather than the <code>115.2 d</code> orbital recurrence—demonstrating that stationary GP kernels require explicit impulsive priors on sparse TDEs.
+    </aside>
+
+    <p>
+      To verify the physical origin of <span data-tex="\dot{P} < 0"></span>, <strong>Experiment 11</strong> integrates a continuous 1PN Schwarzschild orbit with <code>REBOUND</code> (<code>IAS15</code>) <a class="cite-ref" data-cite="rein2015"></a> and <code>REBOUNDx gr_potential</code> <a class="cite-ref" data-cite="tamayo2020"></a> (<span data-tex="M_{\rm BH}=10^7 M_\odot, P_0=115.2\,\mathrm{d}, \beta=0.90"></span>), extracting tidal energy <span data-tex="\Delta E / E = 0.00208"></span> at each periapsis passage. The simulation reproduces both relativistic periastron precession (<span data-tex="\Delta\omega = 60.64^\circ\,\mathrm{orbit^{-1}}"></span>, setting stream intersection <span data-tex="r_{\rm si} = 22.79\,\mathrm{AU}"></span> <a class="cite-ref" data-cite="dai2015,bonnerot2020"></a>) and orbital contraction <span data-tex="\dot{P}_{\rm peri} = -0.00311"></span>.
+    </p>
+
+    <figure class="fig-plate l-page">
+      <div class="two-up">
+        <div>
+          <img src="./figures/fig6_asassn14ko_validation.png" alt="Figure 7A: ASASSN-14ko Optical Ephemeris" />
         </div>
-
-        <div class="figure-feature">
-          <img src="./figures/fig7_ml_reliability_roc.png" alt="Figure 7: ML Reliability ROC & Permutation Importances" />
-          <div class="figure-caption">
-            <strong>Figure 7:</strong> ROC curves (including the broker-flagged FAP &lt; 0.01 subset), precision–recall curves, and unbiased test-set permutation feature importances.
-          </div>
+        <div>
+          <img src="./figures/fig12_1pn_rebound_and_gp.png" alt="Figure 7B: 1PN REBOUNDx Orbit and Blind GP Comparison" />
         </div>
       </div>
-    </section>
+      <figcaption>
+        <strong>Figures 7 &amp; 8 — Real-World ASASSN-14ko Ephemeris &amp; 1PN Dynamical Validation.</strong> Left: 895 ASAS-SN epochs showing downward parabolic <em>O − C</em> curvature (Ṗ = −0.00312 ± 0.00066). Right: Continuous 1PN rosette trajectory (Δω = 60.64°/orbit) and blind <code>celerite2</code> GP comparison.
+      </figcaption>
+    </figure>
 
-    <!-- SECTION 7: ALL 12 PUBLICATION FIGURES + PAPER & CITATION -->
-    <section id="gallery" class="blog-section container">
-      <div class="prose-col">
-        <div class="section-num">07 · Complete Figure Archive &amp; Citation</div>
-        <h2 class="section-title">12 Canonical Figures &amp; Reproducible Manuscript</h2>
-        <p>
-          Click any figure below to inspect it in full resolution. Full LaTeX manuscript sources (<code>paper/main.tex</code>, <code>paper/references.bib</code>) and GitHub-readable Markdown (<code>paper/PAPER.md</code>) are included in the repository.
-        </p>
+    <!-- SECTION 7 -->
+    <h2 id="sec-ml">7. Machine Learning Period Trustworthiness Filter</h2>
+
+    <p>
+      In <strong>Experiment 06</strong>, we train supervised classifiers across 1,200 cadence- and noise-matched periodic, DRW, and Poisson light curves using 12 scale-invariant diagnostic features (including spectral concentration, window power <span data-tex="|W(\hat{f})|^2"></span>, flux skewness, duty cycle, and peak Rayleigh coherence). Table 3 demonstrates that a Random Forest filter achieves <strong>5-fold CV ROC-AUC = 0.9043</strong> overall and maintains <strong>ROC-AUC = 0.8953</strong> even when restricted strictly to candidates already passing <span data-tex="\mathrm{FAP} < 0.01"></span>.
+    </p>
+
+    <div class="table-figure">
+      <div class="table-caption">
+        <strong>Table 3.</strong> Machine learning trustworthiness classifier evaluation (<span data-tex="N = 1200"></span> matched light curves; 401 reliable positives).
       </div>
+      <div class="table-scroll">
+        <table class="booktabs">
+          <thead>
+            <tr>
+              <th>Model / Evaluation Regime</th>
+              <th class="num">Test ROC-AUC</th>
+              <th class="num">Avg Precision</th>
+              <th class="num">Brier Score</th>
+              <th class="num">5-Fold CV AUC</th>
+            </tr>
+          </thead>
+          <tbody id="table-ml-body">
+            <tr><td colspan="5">Loading ML benchmark metrics...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
 
-      <div class="gallery-grid" id="gallery-grid"></div>
+    <aside>
+      <span class="sidenote-num">Note 5.</span>
+      Evaluated zero-shot on real 6.05-year ASASSN-14ko data, the synthetic-trained RF outputs a conservative trust score of <code>0.2663</code> due to sim-to-real domain shift in multi-band <code>peaks_per_cycle</code> (1.97 vs. 1.4) and quiescent host baseline <code>flux_skewness</code> (1.04 vs. 1.75).
+    </aside>
 
-      <div class="prose-col" style="margin-top:2.5rem;">
-        <h3 class="sub-title">BibTeX Citation</h3>
-        <div class="bibtex-box">
-          <button class="copy-btn" id="copy-bibtex-btn">Copy BibTeX</button>
-          <pre id="bibtex-pre" style="margin:0;white-space:pre-wrap;">@article{thong2026periodicity,
+    <figure class="fig-plate l-body-outset">
+      <img src="./figures/fig7_ml_reliability_roc.png" alt="Figure 9: ML Reliability ROC and Permutation Importances" />
+      <figcaption>
+        <strong>Figure 9 — ML Period Trustworthiness Evaluation.</strong> ROC curves including the broker-flagged FAP &lt; 0.01 subset (left), precision–recall curves (center), and unbiased test-set permutation feature importances (right).
+      </figcaption>
+    </figure>
+
+    <!-- SECTION 8 -->
+    <h2 id="sec-protocol">8. Operational Broker Protocol &amp; Complete Figure Archive</h2>
+
+    <p>
+      For automated alert streams (ZTF, ALeRCE, Fink, Rubin LSST), we recommend four verification gates before promoting a candidate repeating transient: (1) calibrate <span data-tex="\mathrm{FAP}"></span> against DRW red-noise nulls rather than white noise; (2) check candidate frequency <span data-tex="\hat{f}"></span> against <span data-tex="|W(f)|^2"></span> sidebands <span data-tex="|f_0 \pm f_{\rm yr}|"></span>; (3) compute Rayleigh phase coherence <span data-tex="R"></span> across discrete flare peaks; and (4) fit quadratic <span data-tex="O-C"></span> ephemerides whenever <span data-tex="\ge 5"></span> outbursts span <span data-tex=">1.5\,\mathrm{yr}"></span>.
+    </p>
+
+    <div class="l-page">
+      <div class="archive-grid" id="archive-grid"></div>
+    </div>
+
+  </article>
+
+  <!-- Distill-Style Appendix -->
+  <section id="appendix" class="d-appendix base-grid">
+    <h3>Reproducibility &amp; Software Availability</h3>
+    <p>
+      All source code (<code>periodicity_bench</code> v2.0), unit tests, 11 deterministic benchmark scripts, LaTeX manuscript sources, and this interactive site are released under the MIT License at <a href="https://github.com/gsthong/periodicity-robustness" target="_blank" rel="noopener">github.com/gsthong/periodicity-robustness</a>.
+    </p>
+    <div class="code-block">
+      <pre style="margin:0;">python -m unittest discover -s tests -v
+python run_experiment.py --all
+cd web &amp;&amp; npm install &amp;&amp; npm run build</pre>
+    </div>
+
+    <h3>References</h3>
+    <ol class="ref-list" id="ref-list"></ol>
+
+    <h3>Citation</h3>
+    <div class="code-block">
+      <button class="copy-btn" id="copy-bibtex-btn">Copy</button>
+      <pre id="bibtex-pre" style="margin:0;white-space:pre-wrap;">@article{thong2026periodicity,
   author  = {Thong, Gia Sy},
   title   = {Statistical Significance Is Not Physical Period Recovery: A Deterministic Benchmark, Relativistic Dynamical Validation, and Machine Learning Filter for Irregular Repeating Transients},
   year    = {2026},
-  url     = {https://github.com/gsthong/periodicity-robustness},
-  note    = {Open-source benchmark v2.0 and interactive 3D Three.js observatory}
+  url     = {https://github.com/gsthong/periodicity-robustness}
 }</pre>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <footer>
-    <div class="container">
-      Open-source under the MIT License · Built by <a href="https://github.com/gsthong" target="_blank" rel="noopener">gsthong</a> ·
-      <a href="https://github.com/gsthong/periodicity-robustness" target="_blank" rel="noopener">Repository &amp; LaTeX Paper</a>
     </div>
-  </footer>
+  </section>
 
-  <!-- Lightbox Modal -->
+  <!-- Clean Lightbox Modal -->
   <div id="lightbox">
     <div id="lightbox-inner">
       <img id="lightbox-img" src="" alt="" />
       <div id="lightbox-cap"></div>
-      <div style="margin-top:0.5rem;font-size:0.78rem;color:#64748b;">Click anywhere or press Esc to close</div>
+      <div style="margin-top:0.45rem;font-size:0.75rem;color:rgba(0,0,0,0.45);">Click backdrop or press Esc to close</div>
     </div>
   </div>
 
