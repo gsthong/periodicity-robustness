@@ -7,7 +7,7 @@
   <meta name="description" content="An interactive benchmark, 1PN relativistic dynamical validation, and machine learning study of periodicity detection reliability in irregular astrophysical transients." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=IM+Fell+English:ital@0;1&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
 </head>
 <body>
   <div id="scroll-progress"></div>
@@ -15,7 +15,7 @@
   <!-- Minimal Journal Masthead -->
   <header class="pub-header">
     <div class="pub-header-inner">
-      <a href="#top" class="pub-brand">Time-Domain Astrophysics Monograph</a>
+      <a href="#top" class="pub-brand">Time-Domain Astrophysics Monograph <span class="pub-vol">· Vol. II · No. 1 · Dec. 2026</span></a>
       <nav class="pub-nav">
         <a href="#sec-intro">Article</a>
         <a href="#sec-aliasing">Causal Aliasing</a>
@@ -69,21 +69,21 @@
     <nav class="d-contents" aria-label="Contents">
       <div class="d-contents-title">Contents</div>
       <ol>
-        <li><a href="#sec-intro">1. Introduction &amp; Live 1PN Observatory</a></li>
-        <li><a href="#sec-framework">2. Mathematical &amp; Evaluation Framework</a></li>
-        <li><a href="#sec-null">3. The Naive FAP Trap &amp; Jitter Collapse</a></li>
-        <li><a href="#sec-aliasing">4. Cadence Ablation &amp; Causal Aliasing</a></li>
-        <li><a href="#sec-3d">5. 3D Failure Surface &amp; Phase Decoherence</a></li>
-        <li><a href="#sec-realdata">6. ASASSN-14ko &amp; 1PN Relativistic Mechanics</a></li>
-        <li><a href="#sec-ml">7. ML Trustworthiness Filter &amp; Domain Shift</a></li>
-        <li><a href="#sec-protocol">8. Broker Protocol &amp; Complete Figure Index</a></li>
+        <li><a href="#sec-intro">I. Introduction &amp; Live 1PN Observatory</a></li>
+        <li><a href="#sec-framework">II. Mathematical &amp; Evaluation Framework</a></li>
+        <li><a href="#sec-null">III. The Naive FAP Trap &amp; Jitter Collapse</a></li>
+        <li><a href="#sec-aliasing">IV. Cadence Ablation &amp; Causal Aliasing</a></li>
+        <li><a href="#sec-3d">V. 3D Failure Surface &amp; Phase Decoherence</a></li>
+        <li><a href="#sec-realdata">VI. ASASSN-14ko &amp; 1PN Relativistic Mechanics</a></li>
+        <li><a href="#sec-ml">VII. ML Trustworthiness Filter &amp; Domain Shift</a></li>
+        <li><a href="#sec-protocol">VIII. Broker Protocol &amp; Complete Figure Index</a></li>
       </ol>
     </nav>
 
     <!-- SECTION 1 -->
-    <h2 id="sec-intro">1. Introduction &amp; The Central Divergence</h2>
+    <h2 id="sec-intro">I. Introduction &amp; The Central Divergence</h2>
 
-    <p>
+    <p class="dropcap">
       Repeating nuclear transients—exemplified by partial tidal disruption events such as ASASSN-14ko <a class="cite-ref" data-cite="payne2021"></a>, AT2020vdq <a class="cite-ref" data-cite="somalwar2023"></a>, AT2022dbl <a class="cite-ref" data-cite="arcavi2024"></a>, and AT2018fyk <a class="cite-ref" data-cite="wevers2023"></a>, as well as X-ray quasi-periodic eruptions like eRO-QPE1 and eRO-QPE2 <a class="cite-ref" data-cite="arcodia2021,chakraborty2024"></a>—offer a direct observational window into strong-field orbital dynamics around supermassive black holes. Off-nuclear discoveries such as AT2024tvd <a class="cite-ref" data-cite="yao2025"></a> make automated broker triage even more urgent.
     </p>
 
@@ -167,7 +167,7 @@
     </figure>
 
     <!-- SECTION 2 -->
-    <h2 id="sec-framework">2. Mathematical &amp; Evaluation Framework</h2>
+    <h2 id="sec-framework">II. Mathematical &amp; Evaluation Framework</h2>
 
     <p>
       Given a candidate period <span data-tex="\hat{P}"></span> and analytical Baluev false alarm probability <span data-tex="\mathrm{FAP}"></span> <a class="cite-ref" data-cite="scargle1982,baluev2008"></a> for a physical clock of ground-truth period <span data-tex="P_0"></span>, we separate statistical significance from physical accuracy through three binary indicators:
@@ -205,7 +205,7 @@
     </div>
 
     <!-- SECTION 3 -->
-    <h2 id="sec-null">3. The Naive FAP Trap &amp; Timing Jitter Collapse</h2>
+    <h2 id="sec-null">III. The Naive FAP Trap &amp; Timing Jitter Collapse</h2>
 
     <p>
       <strong>Experiment 01</strong> synthesizes 200 ZTF-cadenced Damped Random Walk (DRW, <span data-tex="\tau_{\rm decorr}=150\,\mathrm{d}"></span>) AGN red-noise light curves <a class="cite-ref" data-cite="kelly2009"></a> and 200 stationary Poisson burst trains containing zero orbital clock. Table 1 shows that white-noise <span data-tex="\mathrm{FAP} < 0.01"></span> thresholds falsely trigger in <strong>91.5%</strong> of DRW curves and <strong>98.5%</strong> of Poisson bursts.
@@ -251,7 +251,7 @@
     </figure>
 
     <!-- SECTION 4 -->
-    <h2 id="sec-aliasing">4. Cadence Ablation, 1-Year Window Aliasing &amp; Causal Isolation</h2>
+    <h2 id="sec-aliasing">IV. Cadence Ablation, 1-Year Window Aliasing &amp; Causal Isolation</h2>
 
     <p>
       Ground-based optical surveys suffer ~80-day annual Sun-exclusion gaps. By the convolution theorem, the observed spectrum equals the true spectrum convolved with the sampling window power <span data-tex="|W(f)|^2"></span>:
@@ -313,7 +313,7 @@
     </div>
 
     <!-- SECTION 5 -->
-    <h2 id="sec-3d">5. 3D Failure Surface, Phase Decoherence &amp; Secular Drift</h2>
+    <h2 id="sec-3d">V. 3D Failure Surface, Phase Decoherence &amp; Secular Drift</h2>
 
     <p>
       Sweeping 4,200 simulations across timing jitter, photometric signal-to-noise ratio (<span data-tex="\mathrm{SNR} \in [3, 25]"></span>), and burst counts (<span data-tex="N \in \{5, 8, 12\}"></span>) reveals that higher photometric SNR cannot rescue a stochastic clock (<strong>Experiment 07</strong>). At <span data-tex="N=8, \mathrm{SNR}=25"></span>, <span data-tex="R_{\rm reliable}"></span> falls from 100.0% to <strong>54.29%</strong> at <span data-tex="\sigma/P_0 = 0.35"></span> while the significance ceiling <span data-tex="R_{\rm sig}"></span> remains pinned at 100.0%.
@@ -391,7 +391,7 @@
     </figure>
 
     <!-- SECTION 6 -->
-    <h2 id="sec-realdata">6. Real-World Validation (ASASSN-14ko) &amp; 1PN Mechanics</h2>
+    <h2 id="sec-realdata">VI. Real-World Validation (ASASSN-14ko) &amp; 1PN Mechanics</h2>
 
     <p>
       Applying our exact benchmark pipeline to 895 real ASAS-SN <span data-tex="V"></span>- and <span data-tex="g"></span>-band epochs of the repeating pTDE ASASSN-14ko <a class="cite-ref" data-cite="payne2021"></a> validates both our empirical regime boundaries and secular orbital contraction. <span id="real-data-summary"></span>
@@ -421,7 +421,7 @@
     </figure>
 
     <!-- SECTION 7 -->
-    <h2 id="sec-ml">7. Machine Learning Period Trustworthiness Filter</h2>
+    <h2 id="sec-ml">VII. Machine Learning Period Trustworthiness Filter</h2>
 
     <p>
       In <strong>Experiment 06</strong>, we train supervised classifiers across 1,200 cadence- and noise-matched periodic, DRW, and Poisson light curves using 12 scale-invariant diagnostic features (including spectral concentration, window power <span data-tex="|W(\hat{f})|^2"></span>, flux skewness, duty cycle, and peak Rayleigh coherence). Table 3 demonstrates that a Random Forest filter achieves <strong>5-fold CV ROC-AUC = 0.9043</strong> overall and maintains <strong>ROC-AUC = 0.8953</strong> even when restricted strictly to candidates already passing <span data-tex="\mathrm{FAP} < 0.01"></span>.
@@ -462,7 +462,7 @@
     </figure>
 
     <!-- SECTION 8 -->
-    <h2 id="sec-protocol">8. Operational Broker Protocol &amp; Complete Figure Archive</h2>
+    <h2 id="sec-protocol">VIII. Operational Broker Protocol &amp; Complete Figure Archive</h2>
 
     <p>
       For automated alert streams (ZTF, ALeRCE, Fink, Rubin LSST), we recommend four verification gates before promoting a candidate repeating transient: (1) calibrate <span data-tex="\mathrm{FAP}"></span> against DRW red-noise nulls rather than white noise; (2) check candidate frequency <span data-tex="\hat{f}"></span> against <span data-tex="|W(f)|^2"></span> sidebands <span data-tex="|f_0 \pm f_{\rm yr}|"></span>; (3) compute Rayleigh phase coherence <span data-tex="R"></span> across discrete flare peaks; and (4) fit quadratic <span data-tex="O-C"></span> ephemerides whenever <span data-tex="\ge 5"></span> outbursts span <span data-tex=">1.5\,\mathrm{yr}"></span>.

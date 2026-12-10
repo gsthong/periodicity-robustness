@@ -33,7 +33,7 @@ export class PhaseCoherence3D {
     this.camera.position.set(11.5, 7.5, 13.5);
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
-    this.renderer.setClearColor(0xfafaf8, 1);
+    this.renderer.setClearColor(0xfbfaf5, 1);
     this.renderer.setSize(w, h);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.container.appendChild(this.renderer.domElement);
