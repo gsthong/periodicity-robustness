@@ -10,7 +10,7 @@ readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.11"
 authors = [
-  { name = "gsthong", email = "gsthong869@gmail.com" }
+  { name = "Võ Hoàng Thông", email = "gsthong869@gmail.com" }
 ]
 keywords = [
   "astronomy",

@@ -1,6 +1,6 @@
 # Statistical Significance Is Not Physical Period Recovery: A Deterministic Benchmark, Relativistic Dynamical Validation, and Machine Learning Filter for Irregular Repeating Transients
 
-**Author:** Gia Sy Thong (`gsthong`)  
+**Author:** Võ Hoàng Thông  
 **Repository:** [github.com/gsthong/periodicity-robustness](https://github.com/gsthong/periodicity-robustness)  
 **Interactive 3D Observatory:** [gsthong.github.io/periodicity-robustness](https://gsthong.github.io/periodicity-robustness/)  
 **LaTeX Source:** [`paper/main.tex`](main.tex) · [`paper/references.bib`](references.bib)

@@ -127,8 +127,8 @@ streamlit run app/dashboard.py
 ## Citation
 
 ```bibtex
-@article{thong2026periodicity,
-  author  = {Thong, Gia Sy},
+@article{vo2026periodicity,
+  author  = {Võ, Hoàng Thông},
   title   = {Statistical Significance Is Not Physical Period Recovery: A Deterministic Benchmark, Relativistic Dynamical Validation, and Machine Learning Filter for Irregular Repeating Transients},
   year    = {2026},
   url     = {https://github.com/gsthong/periodicity-robustness},
