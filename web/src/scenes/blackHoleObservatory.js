@@ -343,13 +343,13 @@ export class BlackHoleObservatory {
         `M_BH = 10^${logMbh.toFixed(1)} M☉ · Δφ_1PN ≈ ${(this.precessionRad * 57.3).toFixed(1)}°/orbit · P0 = ${P0.toFixed(0)} d`;
     }
     if (this.ui.verdictEl) {
-      this.ui.verdictEl.className = "verdict-card " + (isReliable ? "verdict-ok" : isSig ? "verdict-trap" : "verdict-none");
+      this.ui.verdictEl.className = "verdict-strip " + (isReliable ? "verdict-ok" : isSig ? "verdict-trap" : "verdict-none");
       if (isReliable) {
-        this.ui.verdictEl.innerHTML = `<span>STATUS: RELIABLE PHYSICAL RECOVERY</span><span>D_reliable = 1</span>`;
+        this.ui.verdictEl.innerHTML = `<span>STATUS: RELIABLE RECOVERY</span><span>D_reliable = 1</span>`;
       } else if (isSig) {
-        this.ui.verdictEl.innerHTML = `<span>TRAP: STATISTICALLY SIGNIFICANT YET WRONG PERIOD!</span><span>FAP &lt; 0.01 · Err ${(errRel * 100).toFixed(0)}%</span>`;
+        this.ui.verdictEl.innerHTML = `<span>TRAP: FAP &lt; 0.01 YET WRONG PERIOD</span><span>Err ${(errRel * 100).toFixed(0)}%</span>`;
       } else {
-        this.ui.verdictEl.innerHTML = `<span>STATUS: NO SIGNIFICANT PERIODICITY</span><span>FAP = ${ls.fap.toFixed(2)}</span>`;
+        this.ui.verdictEl.innerHTML = `<span>STATUS: NO SIGNIFICANT PERIOD</span><span>FAP = ${ls.fap.toFixed(2)}</span>`;
       }
     }
   }
@@ -359,32 +359,37 @@ export class BlackHoleObservatory {
     if (!canvas || !this.simData) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const cssW = canvas.clientWidth || 440;
-    const cssH = canvas.clientHeight || 225;
+    const cssH = canvas.clientHeight || 252;
     if (canvas.width !== cssW * dpr || canvas.height !== cssH * dpr) {
       canvas.width = cssW * dpr;
       canvas.height = cssH * dpr;
     }
     const ctx = canvas.getContext("2d");
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, cssW, cssH);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, cssW, cssH);
 
     const { times, lc, ls, ray, aliases } = this.simData;
     const { P0, seasonalGaps } = this.state;
 
-    // 1. Top strip: Light curve (y: 12..88)
-    const padL = 34;
+    // 1. Top strip: Observed Light Curve
+    const padL = 32;
     const padR = 12;
-    const lcTop = 14;
-    const lcH = 68;
+    const lcTop = 20;
+    const lcH = 72;
     const lcW = cssW - padL - padR;
     const maxT = Math.max(950, P0 * 9.5);
 
-    ctx.fillStyle = "#94a3b8";
-    ctx.font = "10px JetBrains Mono, monospace";
-    ctx.fillText("LIGHT CURVE + SOLAR GAPS", padL, 10);
+    ctx.fillStyle = "#334155";
+    ctx.font = "600 9.5px JetBrains Mono, monospace";
+    ctx.fillText("OBSERVED LIGHT CURVE & SOLAR GAPS", padL, 12);
+
+    ctx.strokeStyle = "#e2e8f0";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(padL, lcTop, lcW, lcH);
 
     if (seasonalGaps) {
-      ctx.fillStyle = "rgba(244, 63, 94, 0.14)";
+      ctx.fillStyle = "rgba(183, 28, 28, 0.09)";
       for (let yr = 0; yr < 4; yr++) {
         const g1 = yr * 365.25 + 200;
         const g2 = yr * 365.25 + 280;
@@ -395,7 +400,7 @@ export class BlackHoleObservatory {
       }
     }
 
-    ctx.strokeStyle = "rgba(245, 158, 11, 0.35)";
+    ctx.strokeStyle = "rgba(180, 83, 9, 0.35)";
     ctx.lineWidth = 1;
     for (const bt of times) {
       if (bt > maxT) continue;
@@ -406,7 +411,7 @@ export class BlackHoleObservatory {
       ctx.stroke();
     }
 
-    ctx.fillStyle = "#38bdf8";
+    ctx.fillStyle = "#18181b";
     for (let i = 0; i < lc.tObs.length; i++) {
       const x = padL + (lc.tObs[i] / maxT) * lcW;
       const yNorm = Math.max(-0.2, Math.min(1.4, lc.flux[i]));
@@ -415,15 +420,20 @@ export class BlackHoleObservatory {
     }
 
     // 2. Bottom-left: Lomb-Scargle Periodogram
-    const pgTop = 104;
-    const pgH = cssH - pgTop - 20;
+    const pgTop = 114;
+    const pgH = cssH - pgTop - 22;
     const pgW = cssW - padL - 108;
 
-    ctx.fillStyle = "#94a3b8";
-    ctx.fillText("LOMB–SCARGLE PERIODOGRAM", padL, pgTop - 4);
+    ctx.fillStyle = "#334155";
+    ctx.font = "600 9.5px JetBrains Mono, monospace";
+    ctx.fillText("LOMB–SCARGLE SPECTRUM", padL, pgTop - 5);
 
-    // Draw window power subtly
-    ctx.strokeStyle = "rgba(245, 158, 11, 0.35)";
+    ctx.strokeStyle = "#cbd5e1";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(padL, pgTop, pgW, pgH);
+
+    // Subtle window power |W(f)|^2
+    ctx.strokeStyle = "rgba(180, 83, 9, 0.42)";
     ctx.lineWidth = 1;
     ctx.beginPath();
     for (let i = 0; i < ls.periods.length; i++) {
@@ -434,9 +444,9 @@ export class BlackHoleObservatory {
     }
     ctx.stroke();
 
-    // True P0 line (emerald)
+    // True P0 line (forest green)
     const xTrue = padL + ((P0 - 35) / (280 - 35)) * pgW;
-    ctx.strokeStyle = "#10b981";
+    ctx.strokeStyle = "#1b5e20";
     ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.moveTo(xTrue, pgTop);
@@ -446,7 +456,7 @@ export class BlackHoleObservatory {
     // 1-year alias markers (violet dashed)
     ctx.save();
     ctx.setLineDash([3, 3]);
-    ctx.strokeStyle = "#a855f7";
+    ctx.strokeStyle = "#6b21a8";
     ctx.lineWidth = 1.1;
     for (const ap of [aliases.aliasMinus, aliases.aliasPlus]) {
       if (ap >= 35 && ap <= 280) {
@@ -459,9 +469,9 @@ export class BlackHoleObservatory {
     }
     ctx.restore();
 
-    // LS power curve
-    ctx.strokeStyle = "#38bdf8";
-    ctx.lineWidth = 1.6;
+    // LS power curve (academic cobalt)
+    ctx.strokeStyle = "#1f5a99";
+    ctx.lineWidth = 1.7;
     ctx.beginPath();
     for (let i = 0; i < ls.periods.length; i++) {
       const x = padL + ((ls.periods[i] - 35) / (280 - 35)) * pgW;
@@ -474,25 +484,27 @@ export class BlackHoleObservatory {
     // Detected peak dot
     const xHat = padL + ((ls.bestPeriod - 35) / (280 - 35)) * pgW;
     const yHat = pgTop + pgH - ls.bestPower * pgH * 0.92;
-    ctx.fillStyle = this.simData.isReliable ? "#10b981" : "#f43f5e";
+    ctx.fillStyle = this.simData.isReliable ? "#1b5e20" : "#b71c1c";
     ctx.beginPath();
     ctx.arc(xHat, yHat, 3.8, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = "#64748b";
-    ctx.fillText("35d", padL, cssH - 5);
-    ctx.fillText("P0=" + P0.toFixed(0), Math.min(pgW + padL - 36, Math.max(padL + 18, xTrue - 16)), cssH - 5);
-    ctx.fillText("280d", padL + pgW - 26, cssH - 5);
+    ctx.fillStyle = "#475569";
+    ctx.font = "500 9px JetBrains Mono, monospace";
+    ctx.fillText("35 d", padL, cssH - 7);
+    ctx.fillText("P0=" + P0.toFixed(0), Math.min(pgW + padL - 36, Math.max(padL + 20, xTrue - 16)), cssH - 7);
+    ctx.fillText("280 d", padL + pgW - 28, cssH - 7);
 
     // 3. Bottom-right: Rayleigh Phase Vector Compass
     const cx = cssW - 50;
-    const cy = pgTop + pgH * 0.52;
+    const cy = pgTop + pgH * 0.5;
     const cr = 34;
 
-    ctx.fillStyle = "#94a3b8";
-    ctx.fillText("RAYLEIGH R", cx - 32, pgTop - 4);
+    ctx.fillStyle = "#334155";
+    ctx.font = "600 9.5px JetBrains Mono, monospace";
+    ctx.fillText("RAYLEIGH R", cx - 31, pgTop - 5);
 
-    ctx.strokeStyle = "rgba(148, 163, 184, 0.25)";
+    ctx.strokeStyle = "#cbd5e1";
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.arc(cx, cy, cr, 0, Math.PI * 2);
@@ -500,7 +512,7 @@ export class BlackHoleObservatory {
 
     let sumC = 0;
     let sumS = 0;
-    ctx.fillStyle = "#f59e0b";
+    ctx.fillStyle = "#b45309";
     for (const phi of ray.phases) {
       const a = phi * Math.PI * 2;
       const c = Math.cos(a);
@@ -514,15 +526,15 @@ export class BlackHoleObservatory {
     const nPh = Math.max(1, ray.phases.length);
     const vx = (sumC / nPh) * cr;
     const vy = (sumS / nPh) * cr;
-    ctx.strokeStyle = ray.R > 0.5 ? "#10b981" : "#f43f5e";
-    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = ray.R > 0.5 ? "#1b5e20" : "#b71c1c";
+    ctx.lineWidth = 2.2;
     ctx.beginPath();
     ctx.moveTo(cx, cy);
     ctx.lineTo(cx + vx, cy - vy);
     ctx.stroke();
 
-    ctx.fillStyle = "#e2e8f0";
-    ctx.fillText(`R=${ray.R.toFixed(2)}`, cx - 22, cssH - 5);
+    ctx.fillStyle = "#18181b";
+    ctx.fillText(`R = ${ray.R.toFixed(2)}`, cx - 22, cssH - 7);
   }
 
   _bindControls() {

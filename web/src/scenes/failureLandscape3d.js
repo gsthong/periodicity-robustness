@@ -63,7 +63,8 @@ export class FailureLandscape3D {
     this.camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 200);
     this.camera.position.set(11.5, 9.2, 12.0);
 
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    this.renderer = new THREE.WebGLRenderer({ antialias: true });
+    this.renderer.setClearColor(0xfafaf8, 1);
     this.renderer.setSize(w, h);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.container.appendChild(this.renderer.domElement);
@@ -73,27 +74,35 @@ export class FailureLandscape3D {
     this.controls.dampingFactor = 0.06;
     this.controls.target.set(0, 2.2, 0);
 
-    this.scene.add(new THREE.AmbientLight(0xdbeafe, 0.72));
-    const dir = new THREE.DirectionalLight(0xffffff, 0.85);
+    this.scene.add(new THREE.AmbientLight(0xffffff, 0.85));
+    const dir = new THREE.DirectionalLight(0xffffff, 0.65);
     dir.position.set(8, 16, 10);
     this.scene.add(dir);
 
-    // Base grid & 50% collapse threshold plane
-    const gridHelper = new THREE.GridHelper(10, 10, 0x334155, 0x1e293b);
+    // Light studio grid & crisp bounding box
+    const gridHelper = new THREE.GridHelper(10, 10, 0x94a3b8, 0xe2e8f0);
     this.scene.add(gridHelper);
+
+    const boxGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(10, 5, 10));
+    const boxEdges = new THREE.LineSegments(
+      boxGeo,
+      new THREE.LineBasicMaterial({ color: 0x64748b, transparent: true, opacity: 0.45 })
+    );
+    boxEdges.position.y = 2.5;
+    this.scene.add(boxEdges);
 
     this.threshPlane = new THREE.Mesh(
       new THREE.PlaneGeometry(10, 10),
-      new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.12, side: THREE.DoubleSide })
+      new THREE.MeshBasicMaterial({ color: 0xb71c1c, transparent: true, opacity: 0.08, side: THREE.DoubleSide })
     );
     this.threshPlane.rotation.x = -Math.PI / 2;
-    this.threshPlane.position.y = 2.5; // 50% of max height 5.0
+    this.threshPlane.position.y = 2.5;
     this.scene.add(this.threshPlane);
 
     // Astrophysical beacons (eRO-QPE2, ASASSN-14ko, eRO-QPE1)
-    this._addBeacon(0.016, 0.75, 0x10b981, "eRO-QPE2");
-    this._addBeacon(0.0438, 0.70, 0x38bdf8, "ASASSN-14ko");
-    this._addBeacon(0.178, 0.50, 0xf59e0b, "eRO-QPE1");
+    this._addBeacon(0.016, 0.75, 0x1b5e20, "eRO-QPE2");
+    this._addBeacon(0.0438, 0.70, 0x1f5a99, "ASASSN-14ko");
+    this._addBeacon(0.178, 0.50, 0xb45309, "eRO-QPE1");
 
     this.renderer.domElement.addEventListener("pointermove", (e) => {
       const rect = this.renderer.domElement.getBoundingClientRect();
@@ -182,17 +191,17 @@ export class FailureLandscape3D {
 
     this.wireMesh = new THREE.Mesh(
       geo,
-      new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true, transparent: true, opacity: 0.09 })
+      new THREE.MeshBasicMaterial({ color: 0x0f172a, wireframe: true, transparent: true, opacity: 0.10 })
     );
     this.scene.add(this.wireMesh);
 
     this.ghostMesh = new THREE.Mesh(
       ghostGeo,
       new THREE.MeshBasicMaterial({
-        color: 0xf43f5e,
+        color: 0xb71c1c,
         wireframe: true,
         transparent: true,
-        opacity: 0.25,
+        opacity: 0.28,
       })
     );
     this.ghostMesh.visible = this.showRsigGhost;
@@ -216,10 +225,10 @@ export class FailureLandscape3D {
 
     this.ui.readoutEl.innerHTML =
       `<div><strong>N_bursts = ${this.nBursts}</strong></div>` +
-      `<div>σ_jitter / P₀: <span style="color:#38bdf8">${jr.toFixed(3)}</span></div>` +
-      `<div>Photometric SNR: <span style="color:#f59e0b">${snr.toFixed(1)}</span></div>` +
-      `<div>R_reliable: <span style="color:#10b981">${rRel.toFixed(1)}%</span></div>` +
-      `<div>R_sig (FAP&lt;0.01): <span style="color:#f43f5e">${rSig.toFixed(1)}%</span></div>` +
+      `<div>σ_jitter / P₀: <span style="color:#1f5a99">${jr.toFixed(3)}</span></div>` +
+      `<div>Photometric SNR: <span style="color:#b45309">${snr.toFixed(1)}</span></div>` +
+      `<div>R_reliable: <span style="color:#1b5e20">${rRel.toFixed(1)}%</span></div>` +
+      `<div>R_sig (FAP&lt;0.01): <span style="color:#b71c1c">${rSig.toFixed(1)}%</span></div>` +
       `<div>False-Conf. Gap: <strong>${Math.max(0, rSig - rRel).toFixed(1)}%</strong></div>`;
   }
 
